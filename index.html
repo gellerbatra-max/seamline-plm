@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seamline PLM</title>
+<style>
+  :root{
+    --bg:#12151c; --panel:#1a1f2a; --panel2:#161a23; --edge:#2a3140;
+    --ink:#e8ecf4; --mut:#8b94a7; --acc:#4fd1c5; --acc2:#f28f6b;
+    --good:#4caf7d; --warn:#e0a83c; --bad:#e05c5c;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--bg); color:var(--ink);
+    font:13px/1.5 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    display:flex; flex-direction:column; overflow:hidden;
+  }
+  button{font:inherit; color:inherit; background:none; border:none; cursor:pointer}
+  input,select,textarea{font:inherit}
+  ::-webkit-scrollbar{width:9px; height:9px}
+  ::-webkit-scrollbar-thumb{background:var(--edge); border-radius:5px}
+
+  /* ---------- header ---------- */
+  header{
+    display:flex; align-items:center; gap:14px; padding:9px 16px;
+    background:var(--panel); border-bottom:1px solid var(--edge); flex:none;
+  }
+  .logo{display:flex; align-items:center; gap:9px}
+  .wordmark{font-size:17px; font-weight:700; letter-spacing:.04em}
+  .wordmark em{font-style:normal; color:var(--acc)}
+  .modtag{
+    font-size:10px; font-weight:700; letter-spacing:.14em; color:var(--bg);
+    background:var(--acc); border-radius:3px; padding:2px 6px; margin-left:2px;
+  }
+  #q{
+    background:var(--panel2); border:1px solid var(--edge); border-radius:16px;
+    color:var(--ink); padding:6px 14px; width:280px;
+  }
+  #q:focus{outline:1px solid var(--acc)}
+  header .spacer{flex:1}
+  .hbtn{
+    display:flex; align-items:center; gap:6px; padding:6px 12px; border-radius:7px;
+    border:1px solid var(--edge); background:var(--panel2); font-weight:600; font-size:12px;
+  }
+  .hbtn:hover{border-color:var(--acc); color:var(--acc)}
+
+  /* ---------- shell ---------- */
+  #shell{flex:1; display:flex; min-height:0}
+  nav{
+    width:176px; flex:none; background:var(--panel2); border-right:1px solid var(--edge);
+    padding:14px 10px; display:flex; flex-direction:column; gap:3px;
+  }
+  nav .nbtn{
+    display:flex; align-items:center; gap:9px; padding:8px 11px; border-radius:8px;
+    color:var(--mut); font-weight:600; text-align:left; font-size:12.5px;
+  }
+  nav .nbtn .ic{width:17px; text-align:center; font-size:14px}
+  nav .nbtn:hover{background:#20273400; color:var(--ink)}
+  nav .nbtn.on{background:#123833; color:var(--acc)}
+  nav .nsep{margin:12px 6px 4px; font-size:9.5px; letter-spacing:.14em; color:#5a6274}
+  nav .foot{margin-top:auto; font-size:10.5px; color:#5a6274; padding:8px 6px; line-height:1.6}
+  nav .foot a{color:var(--mut)}
+  #main{flex:1; overflow:auto; padding:20px 24px}
+
+  h2.pg{font-size:16px; margin-bottom:2px}
+  .sub{color:var(--mut); font-size:12px; margin-bottom:16px}
+
+  /* ---------- toolbar row ---------- */
+  .bar{display:flex; align-items:center; gap:9px; margin-bottom:16px; flex-wrap:wrap}
+  .bar select,.bar input[type=text]{
+    background:var(--panel2); border:1px solid var(--edge); border-radius:7px;
+    color:var(--ink); padding:6px 10px;
+  }
+  .btn{
+    padding:7px 14px; border-radius:7px; border:1px solid var(--edge);
+    background:var(--panel2); font-weight:600; font-size:12px;
+  }
+  .btn:hover{border-color:var(--mut)}
+  .btn.primary{background:var(--acc); color:#0c2523; border-color:transparent}
+  .btn.primary:hover{background:#63e0d4}
+  .btn.mini{padding:3px 10px; font-size:11.5px}
+  .btn.danger:hover{border-color:var(--bad); color:var(--bad)}
+
+  /* ---------- style cards ---------- */
+  .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:14px}
+  .card{
+    background:var(--panel); border:1px solid var(--edge); border-radius:12px;
+    padding:14px; cursor:pointer; display:flex; flex-direction:column; gap:8px;
+    transition:border-color .12s;
+  }
+  .card:hover{border-color:var(--acc)}
+  .card .sk{height:110px; display:flex; align-items:center; justify-content:center}
+  .card .sk svg{height:104px; width:auto}
+  .card .code{font-size:10.5px; color:var(--mut); letter-spacing:.06em}
+  .card .nm{font-weight:700; font-size:13.5px}
+  .card .row{display:flex; align-items:center; gap:6px; flex-wrap:wrap}
+  .chip{
+    font-size:10px; font-weight:700; letter-spacing:.05em; border-radius:10px;
+    padding:2px 9px; background:var(--panel2); border:1px solid var(--edge); color:var(--mut);
+  }
+  .chip.status{color:#0c1114; border:none}
+  .dot{width:13px; height:13px; border-radius:50%; border:1.5px solid #0008; flex:none}
+  .card .cost{margin-left:auto; font-weight:700; color:var(--acc); font-variant-numeric:tabular-nums}
+  .empty{color:var(--mut); padding:40px; text-align:center; border:1px dashed var(--edge); border-radius:12px}
+
+  /* ---------- detail ---------- */
+  .crumb{display:flex; align-items:center; gap:10px; margin-bottom:14px}
+  .crumb .back{color:var(--mut); font-weight:600}
+  .crumb .back:hover{color:var(--acc)}
+  #dhead{
+    display:flex; gap:22px; background:var(--panel); border:1px solid var(--edge);
+    border-radius:14px; padding:18px; margin-bottom:16px; flex-wrap:wrap;
+  }
+  #dhead .sk{width:170px; flex:none; display:flex; align-items:center; justify-content:center}
+  #dhead .sk svg{width:150px}
+  #dhead .fields{flex:1; min-width:300px; display:grid; grid-template-columns:1fr 1fr; gap:10px 18px; align-content:start}
+  .f{display:flex; flex-direction:column; gap:4px}
+  .f label{font-size:10px; letter-spacing:.1em; color:var(--mut); text-transform:uppercase}
+  .f input,.f select,.f textarea{
+    background:var(--panel2); border:1px solid var(--edge); border-radius:7px;
+    color:var(--ink); padding:6px 9px; width:100%;
+  }
+  .f textarea{resize:vertical; min-height:38px}
+  .f.wide{grid-column:1/-1}
+  #dhead .side{width:210px; flex:none; display:flex; flex-direction:column; gap:10px}
+  .kv{display:flex; justify-content:space-between; font-size:12px; color:var(--mut)}
+  .kv b{color:var(--ink); font-variant-numeric:tabular-nums}
+  .kv b.acc{color:var(--acc)}
+  .cwrow{display:flex; gap:6px; flex-wrap:wrap; align-items:center}
+  .cw{
+    display:flex; align-items:center; gap:5px; background:var(--panel2);
+    border:1px solid var(--edge); border-radius:12px; padding:2px 8px 2px 3px; font-size:11px;
+  }
+  .cw .x{color:var(--mut); padding:0 2px}
+  .cw .x:hover{color:var(--bad)}
+
+  .tabs{display:flex; gap:2px; border-bottom:1px solid var(--edge); margin-bottom:14px}
+  .tab{
+    padding:8px 16px; color:var(--mut); font-weight:600; font-size:12.5px;
+    border-bottom:2px solid transparent; margin-bottom:-1px;
+  }
+  .tab:hover{color:var(--ink)}
+  .tab.on{color:var(--acc); border-color:var(--acc)}
+
+  table.t{border-collapse:collapse; width:100%; font-size:12.5px}
+  table.t th{
+    text-align:left; color:var(--mut); font-size:10px; letter-spacing:.08em;
+    text-transform:uppercase; font-weight:600; padding:7px 9px; border-bottom:1px solid var(--edge);
+  }
+  table.t td{padding:5px 9px; border-bottom:1px solid #222937}
+  table.t td input,table.t td select{
+    background:var(--panel2); border:1px solid var(--edge); border-radius:6px;
+    color:var(--ink); padding:4px 7px; width:100%; min-width:0;
+  }
+  table.t td input[type=number]{text-align:right}
+  table.t .num{text-align:right; font-variant-numeric:tabular-nums}
+  table.t .tot td{border-top:1px solid var(--edge); border-bottom:none; font-weight:700}
+  table.t .xd{color:var(--mut); padding:2px 7px; border-radius:5px}
+  table.t .xd:hover{background:#3a2026; color:var(--bad)}
+  .note{font-size:11.5px; color:var(--mut); margin-top:10px}
+
+  /* CAD tab */
+  #drop{
+    border:1.5px dashed var(--edge); border-radius:12px; padding:22px; text-align:center;
+    color:var(--mut); margin-bottom:16px; transition:border-color .12s;
+  }
+  #drop.over{border-color:var(--acc); color:var(--acc)}
+  .mkcards{display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:14px}
+  .mkcard{background:var(--panel); border:1px solid var(--edge); border-radius:12px; padding:13px}
+  .mkcard .thumb{background:#ece7db; border-radius:7px; padding:4px; margin:9px 0}
+  .mkcard .thumb svg{display:block; width:100%; height:74px}
+  .mkcard .stats{display:flex; gap:12px; flex-wrap:wrap; font-size:11.5px; color:var(--mut)}
+  .mkcard .stats b{color:var(--ink)}
+  .mkcard .stats b.acc{color:var(--acc)}
+  .mkcard h4{font-size:12.5px}
+  .mkrow{display:flex; gap:8px; margin-top:10px; align-items:center}
+
+  /* palettes */
+  .pal{background:var(--panel); border:1px solid var(--edge); border-radius:12px; padding:14px; margin-bottom:14px}
+  .pal h3{font-size:13px; margin-bottom:9px}
+  .swatches{display:flex; gap:8px; flex-wrap:wrap}
+  .sw{display:flex; flex-direction:column; align-items:center; gap:4px; font-size:10px; color:var(--mut); width:58px}
+  .sw .c{width:44px; height:32px; border-radius:7px; border:1px solid #0006; position:relative}
+  .sw .c .x{position:absolute; top:-7px; right:-7px; background:var(--panel2); border:1px solid var(--edge);
+            border-radius:50%; width:16px; height:16px; font-size:9px; line-height:1; color:var(--mut); display:none}
+  .sw:hover .c .x{display:block}
+  .addsw{display:flex; gap:7px; align-items:center; margin-top:10px}
+  .addsw input[type=text]{background:var(--panel2); border:1px solid var(--edge); border-radius:6px; color:var(--ink); padding:5px 8px; width:110px}
+  .addsw input[type=color]{width:36px; height:28px; border:none; background:none; padding:0; cursor:pointer}
+
+  /* toast */
+  #toasts{position:fixed; bottom:26px; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; gap:6px; z-index:99; pointer-events:none}
+  .toast{
+    background:#242b3a; border:1px solid var(--edge); border-left:3px solid var(--acc);
+    color:var(--ink); border-radius:7px; padding:8px 16px; font-size:12.5px;
+    box-shadow:0 6px 24px rgba(0,0,0,.4); animation:tin .18s ease-out;
+  }
+  .toast.warn{border-left-color:var(--warn)}
+  .toast.bad{border-left-color:var(--bad)}
+  @keyframes tin{from{opacity:0; transform:translateY(8px)}to{opacity:1}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <svg width="26" height="26" viewBox="0 0 26 26">
+      <rect x="1" y="1" width="24" height="24" rx="6" fill="#4fd1c5"/>
+      <path d="M5 17 C9 17 9 9 13 9 C17 9 17 17 21 17" fill="none" stroke="#12151c" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="3.2 2.6"/>
+    </svg>
+    <span class="wordmark">seam<em>line</em></span>
+    <span class="modtag">PLM</span>
+  </div>
+  <input id="q" placeholder="Search styles… (name, code, season)" spellcheck="false">
+  <div class="spacer"></div>
+  <button class="hbtn" id="bOpen" title="Open a saved PLM library (.json)">⌂ Open</button>
+  <button class="hbtn" id="bSave" title="Save the whole library to a .json file">⬇ Save</button>
+</header>
+
+<div id="shell">
+  <nav>
+    <button class="nbtn" data-nav="styles"><span class="ic">▤</span>Styles</button>
+    <button class="nbtn" data-nav="materials"><span class="ic">▦</span>Materials</button>
+    <button class="nbtn" data-nav="admin"><span class="ic">◑</span>Palettes &amp; Seasons</button>
+    <div class="nsep">BUNDLE</div>
+    <button class="nbtn" data-ext="https://gellerbatra-max.github.io/seamline-marker/"><span class="ic">⚏</span>Marker ↗</button>
+    <div class="foot">Seamline PLM<br>styles · BOM · measurements · CAD link<br>autosaved locally</div>
+  </nav>
+  <div id="main"></div>
+</div>
+
+<div id="toasts"></div>
+<input type="file" id="fileLib" accept=".json,application/json" hidden>
+<input type="file" id="fileMk" accept=".json,application/json" hidden>
+
+<script>
+'use strict';
+/* =====================================================================
+   Seamline PLM — styles, materials, BOM, measurements, CAD link
+   Part of the Seamline apparel software bundle.
+   ===================================================================== */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const money=v=>(Math.round(v*100)/100).toFixed(2);
+let seq=1; const uid=()=>'id'+(seq++);
+
+/* ---------------- reference lists ---------------- */
+const STATUS=[
+  ['Concept',    '#8b94a7'],
+  ['Development','#5aa9e6'],
+  ['Sampling',   '#e0a83c'],
+  ['Approved',   '#4caf7d'],
+  ['Production', '#4fd1c5'],
+  ['Dropped',    '#e05c5c'],
+];
+const statusColor=s=>(STATUS.find(x=>x[0]===s)||STATUS[0])[1];
+const CATS=[['tshirt','T-Shirt'],['shirt','Shirt'],['trouser','Trousers'],['bra','Bra'],['panty','Panty']];
+const catName=c=>(CATS.find(x=>x[0]===c)||CATS[0])[1];
+const MAT_TYPES=[['fabric','Fabric'],['elastic','Elastic'],['trim','Trim'],['thread','Thread'],['accessory','Accessory']];
+const UNIT_OF={fabric:'m', elastic:'m', thread:'m', trim:'pc', accessory:'pc'};
+
+/* POM size columns per category (base size at index 2) */
+const POM_SIZES={ bra:['32','34','36','38','40','42'], default:['XS','S','M','L','XL','XXL'] };
+const pomSizes=cat=>POM_SIZES[cat]||POM_SIZES.default;
+
+/* ---------------- garment sketches (front-view line art) ---------------- */
+const SK_S='fill="none" stroke="#4fd1c5" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"';
+const SK_D='fill="none" stroke="#3a5f5b" stroke-width="1.1" stroke-linecap="round" stroke-dasharray="2.5 2.5"';
+const SKETCHES={
+tshirt:`<svg viewBox="0 0 100 100"><g ${SK_S}><path d="M35 18 Q50 26 65 18 L78 26 L84 44 L72 49 L71 84 L29 84 L28 49 L16 44 L22 26 Z"/><path d="M35 18 Q50 33 65 18" /></g><g ${SK_D}><path d="M28 49 L29 44"/><path d="M72 49 L71 44"/><path d="M31 80 L69 80"/></g></svg>`,
+shirt:`<svg viewBox="0 0 100 100"><g ${SK_S}><path d="M38 15 L45 20 L50 27 L55 20 L62 15 L79 23 L86 46 L74 51 L73 88 L27 88 L26 51 L14 46 L21 23 Z"/><path d="M45 20 L38 26 L45 24 Z"/><path d="M55 20 L62 26 L55 24 Z"/><path d="M50 27 L50 88"/></g><g ${SK_D}><path d="M50 34 L50 84" stroke-dasharray="0"/><circle cx="50" cy="38" r="1.1"/><circle cx="50" cy="48" r="1.1"/><circle cx="50" cy="58" r="1.1"/><circle cx="50" cy="68" r="1.1"/><circle cx="50" cy="78" r="1.1"/><path d="M30 60 L38 60 L38 70 L30 70"/></g></svg>`,
+trouser:`<svg viewBox="0 0 100 100"><g ${SK_S}><path d="M30 12 L70 12 L74 20 L76 88 L58 88 L52 40 L48 40 L42 88 L24 88 L26 20 Z"/><path d="M30 12 L30 19 L70 19 L70 12"/></g><g ${SK_D}><path d="M50 19 L50 40"/><path d="M33 24 L40 24 L41 32"/><path d="M67 24 L60 24 L59 32"/></g></svg>`,
+bra:`<svg viewBox="0 0 100 100"><g ${SK_S}><path d="M22 38 Q22 62 38 66 Q48 68 49 56 L49 44 Q40 34 30 36 Q22 36 22 38 Z"/><path d="M78 38 Q78 62 62 66 Q52 68 51 56 L51 44 Q60 34 70 36 Q78 36 78 38 Z"/><path d="M49 50 L51 50"/><path d="M22 40 L10 46"/><path d="M78 40 L90 46"/><path d="M10 46 L10 52 L22 58"/><path d="M90 46 L90 52 L78 58"/><path d="M30 36 L26 16"/><path d="M70 36 L74 16"/></g><g ${SK_D}><path d="M27 40 Q34 52 46 54"/><path d="M73 40 Q66 52 54 54"/></g></svg>`,
+panty:`<svg viewBox="0 0 100 100"><g ${SK_S}><path d="M20 30 L80 30 L78 44 Q72 62 58 72 L54 78 L46 78 L42 72 Q28 62 22 44 Z"/><path d="M20 34 L80 34"/></g><g ${SK_D}><path d="M42 72 Q50 68 58 72"/><path d="M25 46 Q37 52 44 62"/><path d="M75 46 Q63 52 56 62"/></g></svg>`,
+};
+
+/* =====================================================================
+   MARKER GEOMETRY — mirrors Seamline Marker so imported .seamline.json
+   markers can be measured and thumbnailed without the other app.
+   ===================================================================== */
+const T=pts=>pts.map(p=>[p[1],p[0]]);
+const norm=pts=>{let mx=1e9,my=1e9;for(const p of pts){if(p[0]<mx)mx=p[0];if(p[1]<my)my=p[1];}
+  return pts.map(p=>[+(p[0]-mx).toFixed(2),+(p[1]-my).toFixed(2)]);};
+const mir=h=>h.concat(h.filter(p=>p[0]>0.01).map(p=>[-p[0],p[1]]).reverse());
+function shoelace(p){let a=0;for(let i=0;i<p.length;i++){const q=p[(i+1)%p.length];a+=p[i][0]*q[1]-q[0]*p[i][1];}return Math.abs(a)/2;}
+function bboxOf(p){let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9;for(const t of p){if(t[0]<x1)x1=t[0];if(t[0]>x2)x2=t[0];if(t[1]<y1)y1=t[1];if(t[1]>y2)y2=t[1];}return{x1,y1,x2,y2,w:x2-x1,h:y2-y1};}
+
+const ALPHA_F=[0.92,0.96,1.0,1.045,1.09,1.14];
+const BANDS=[32,34,36,38,40,42], CUPS=['A','B','C','D'];
+const CUP_C=['#5aa9e6','#67b26f','#f2c14e','#f78154'];
+const shade=(hex,t)=>{const n=parseInt(hex.slice(1),16),m=t<0?0:255,a=Math.abs(t);
+  const ch=[n>>16,(n>>8)&255,n&255].map(v=>Math.round(v+(m-v)*a));
+  return '#'+((1<<24)|(ch[0]<<16)|(ch[1]<<8)|ch[2]).toString(16).slice(1);};
+const BRA_NAMES=[],BRA_C=[];
+for(let bi=0;bi<6;bi++)for(let ci=0;ci<4;ci++){BRA_NAMES.push(BANDS[bi]+CUPS[ci]);BRA_C.push(shade(CUP_C[ci],(bi-2.5)/5*0.5+0.08));}
+const SCALES={
+  alpha:{names:['XS','S','M','L','XL','XXL'],colors:['#5aa9e6','#67b26f','#f2c14e','#f78154','#b565d9','#e05c7a'],
+    factors:si=>{const f=ALPHA_F[si];return[1+(f-1)*0.5,f];}},
+  bra:{names:BRA_NAMES,colors:BRA_C,
+    factors:(si,def)=>{const bi=Math.floor(si/4),ci=si%4;
+      const b=1+(bi-2)*0.05,c=(1+(ci-1)*0.09)*(1+(bi-2)*0.02);
+      switch(def.grade){case 'cup':return[c,c];case 'band':return[1+(bi-2)*0.015,b];case 'trim':return[b,1];default:return[b,b];}}}
+};
+const MK_MODELS=[
+ {id:'tshirt',pieces:[
+  {key:'FRONT',qty:1,pts:[[0,8],[4,7],[7,4.6],[8.6,1.4],[9.6,0],[21,3.4],[22.6,7],[23.6,11],[24.8,15],[26.6,19.4],[28,23],[27.4,46],[27,72],[0,72]],sym:1},
+  {key:'BACK',qty:1,pts:[[0,2.2],[4.5,1.7],[7.5,1],[9.6,0],[21,3.4],[22.6,7],[23.6,11],[24.8,15],[26.6,19.4],[28,23],[27.4,46],[27,74],[0,74]],sym:1},
+  {key:'SLEEVE',qty:2,pts:[[0,0],[5,1],[10,3.2],[15,6.6],[18.6,9.4],[20,11.2],[19.2,22.2],[12,22.8],[0,23.2]],sym:1},
+  {key:'NECKBD',qty:1,pts:[[0,0],[64,0],[64,3.6],[0,3.6]]}]},
+ {id:'shirt',pieces:[
+  {key:'FRONT',qty:2,pts:[[0,7.5],[2,5.4],[4.6,3],[8,1.1],[11.4,0],[23.4,3],[24.4,6.6],[25.2,10.4],[26.6,14.4],[28.6,17.6],[30.6,19.8],[30,45],[30.4,74],[0,74]]},
+  {key:'BACK',qty:1,pts:[[0,0],[26,0],[27.6,2.6],[29,6.4],[30.4,10.4],[31,13],[30.2,40],[30.4,62],[0,62]],sym:1},
+  {key:'YOKE',qty:2,pts:[[0,2.4],[5,1.8],[8,0.8],[10,0],[24.4,3.2],[26.4,5.2],[27.6,7.6],[28.2,10.6],[0,10.6]],sym:1},
+  {key:'SLEEVE',qty:2,pts:[[0,0],[7,1.2],[13,4],[19,8.6],[24,12.6],[26,14.8],[21,36],[17.6,57],[10,58.6],[0,59.2]],sym:1},
+  {key:'CUFF',qty:4,pts:[[1,0],[24,0],[25,1],[25,6],[24,7],[1,7],[0,6],[0,1]]},
+  {key:'COLLAR',qty:2,pts:[[0,0],[14,.4],[20,1.2],[23.6,2.8],[21.6,6.2],[16,7.8],[9,8.6],[0,9]],sym:1},
+  {key:'STAND',qty:2,pts:[[0,0],[16,.3],[20.6,1],[22.4,2.4],[21.6,3.8],[16,4.4],[0,4.6]],sym:1},
+  {key:'POCKET',qty:1,pts:[[0,0],[14,0],[14,12],[7,16],[0,12]]}]},
+ {id:'trouser',pieces:[
+  {key:'FRONT',qty:2,pts:[[6.5,0],[30.5,1],[32,10],[33.5,18],[32.5,32],[31,46],[30,64],[29.5,102],[11,102],[10.4,78],[9.6,58],[7,40],[3,30],[0,23.6],[2.2,17],[4.6,9]]},
+  {key:'BACK',qty:2,pts:[[9,0],[35,2],[37,10],[38.5,19],[37.5,33],[36,47],[35,64],[34.5,104],[13,104],[12.4,80],[11.4,58],[8.6,40],[4,29],[0,25.4],[3,17],[6.4,8]]},
+  {key:'WAISTBD',qty:1,pts:[[0,0],[86,0],[86,5],[0,5]]},
+  {key:'PKTBAG',qty:2,pts:[[4,0],[24,0],[28,4],[28,20],[24,26],[14,30],[6,28],[0,20],[0,6]]},
+  {key:'FLY',qty:2,pts:[[0,0],[6,0],[6,16],[4.6,19],[1.4,19],[0,16]]}]},
+ {id:'bra',scale:'bra',pieces:[
+  {key:'CUPL',qty:2,grade:'cup',pts:[[0,11.4],[1.4,7.6],[3.6,4.4],[6.8,2],[10.6,0.5],[14.8,0],[15.9,3.4],[15.3,6.6],[13,9.2],[9.6,11],[5,11.8],[1.8,11.8]]},
+  {key:'CUPU',qty:2,grade:'cup',pts:[[0,5.2],[3,4.4],[6.6,3.2],[10.4,1.6],[14,0],[15.6,2.2],[12.4,4.6],[8.6,6.6],[4.6,7.8],[1,8.2]]},
+  {key:'WING',qty:2,grade:'band',pts:[[0,0],[15.6,2.4],[18.2,4],[18.4,8.8],[15.8,10.2],[0,11.6]]},
+  {key:'BRIDGE',qty:1,grade:'cup',pts:[[0,0],[3.8,0.4],[4.4,3],[4.2,5.6],[0.2,5.6]]},
+  {key:'STRAP',qty:2,grade:'trim',pts:[[0,0],[1.6,0],[1.6,38],[0,38]]},
+  {key:'BAND',qty:1,grade:'band',pts:[[0,0],[68,0],[68,2.6],[0,2.6]]}]},
+ {id:'panty',pieces:[
+  {key:'FRONT',qty:1,pts:[[0,0],[13.6,0.6],[15,3],[14.4,8],[12,13],[8,17.4],[4.4,20.6],[3,23.4],[0,23.8]],sym:1},
+  {key:'BACK',qty:1,pts:[[0,0],[14.6,0.8],[16.2,3.6],[16,9.2],[13.6,14.8],[9.4,19.6],[5,23],[3.2,25.8],[0,26.2]],sym:1},
+  {key:'GUSSET',qty:2,pts:[[0,0],[3.2,0.4],[3.4,5],[2.8,11.6],[0,12]],sym:1},
+  {key:'WAIST',qty:1,pts:[[0,0],[78,0],[78,2.6],[0,2.6]]}]},
+];
+const mkDefs={};
+for(const m of MK_MODELS)for(const d of m.pieces){
+  d.base=norm(T(d.sym?mir(d.pts):d.pts));
+  d.scaleId=m.scale||'alpha';
+  mkDefs[m.id+'/'+d.key]=d;
+}
+const mkCache=new Map();
+function mkShape(defKey,sizeIdx,rot,fx,fy){
+  const k=defKey+'|'+sizeIdx+'|'+rot+'|'+(fx?1:0)+(fy?1:0);
+  let s=mkCache.get(k); if(s) return s;
+  const def=mkDefs[defKey]; if(!def) return null;
+  const [sx,sy]=SCALES[def.scaleId].factors(sizeIdx,def);
+  const rad=rot*Math.PI/180,cos=Math.cos(rad),sin=Math.sin(rad);
+  let pts=def.base.map(([x,y])=>{x*=sx;y*=sy;if(fx)x=-x;if(fy)y=-y;return[x*cos-y*sin,x*sin+y*cos];});
+  pts=norm(pts);
+  s={pts,bb:bboxOf(pts),area:shoelace(pts)};
+  mkCache.set(k,s); return s;
+}
+/* measure an imported marker document → stats + svg thumb */
+function analyzeMarker(m){
+  let len=0, area=0, placed=0, skipped=0, polys=[];
+  for(const p of (m.pieces||[])){
+    if(!p.placed) continue;
+    const sh=mkShape(p.defKey,p.sizeIdx,p.rot||0,p.fx,p.fy);
+    if(!sh){skipped++; continue;}
+    placed++;
+    len=Math.max(len,p.x+sh.bb.w);
+    area+=sh.area;
+    const scale=SCALES[mkDefs[p.defKey].scaleId];
+    polys.push({d:'M'+sh.pts.map(q=>((q[0]+p.x).toFixed(1))+','+((q[1]+p.y).toFixed(1))).join('L')+'Z',
+                c:scale.colors[p.sizeIdx]||'#999'});
+  }
+  const width=m.width||150;
+  const garments=(m.lines||[]).reduce((a,L)=>a+Object.values(L.sizesQty||{}).reduce((x,v)=>x+(v|0),0),0);
+  const ratio=(m.lines||[]).map(L=>Object.entries(L.sizesQty||{}).filter(([,v])=>v>0).map(([s,v])=>s+v).join('/')).join(' + ');
+  const util=len>0?area/(len*width):0;
+  const thumb=`<svg viewBox="-2 -2 ${(len+16).toFixed(0)} ${(width+4).toFixed(0)}" preserveAspectRatio="xMidYMid meet">`+
+    `<rect x="0" y="0" width="${(len+12).toFixed(0)}" height="${width}" fill="#ece7db" stroke="#c9c2b2"/>`+
+    polys.map(p=>`<path d="${p.d}" fill="${p.c}" fill-opacity=".82" stroke="#232838" stroke-width="0.6"/>`).join('')+
+    `<line x1="${len.toFixed(1)}" y1="0" x2="${len.toFixed(1)}" y2="${width}" stroke="#d33" stroke-width="1.2" stroke-dasharray="4 3"/></svg>`;
+  return { name:m.name||'marker', width, buffer:m.buffer||0, placed, total:(m.pieces||[]).length, skipped,
+    len:+len.toFixed(1), util:+(util*100).toFixed(1), garments, ratio,
+    consumption: garments>0 ? +(len/100/garments).toFixed(3) : 0,
+    thumb, importedISO:new Date().toISOString().slice(0,10) };
+}
+
+/* =====================================================================
+   STATE
+   ===================================================================== */
+let P=null;
+function seed(){
+  const mats=[
+    {id:uid(),name:'Single jersey',    sub:'180 gsm combed cotton', type:'fabric', color:'PFD white', width:160, price:3.80, supplier:'Textura Mills'},
+    {id:uid(),name:'Poplin',           sub:'115 gsm cotton',        type:'fabric', color:'Sky blue',  width:145, price:4.20, supplier:'Textura Mills'},
+    {id:uid(),name:'Stretch twill',    sub:'240 gsm cotton/EA',     type:'fabric', color:'Navy',      width:150, price:6.10, supplier:'Denimline'},
+    {id:uid(),name:'Powernet',         sub:'wings & band',          type:'fabric', color:'Black',     width:150, price:5.60, supplier:'Lace&Co'},
+    {id:uid(),name:'Cup foam laminate',sub:'spacer 3 mm',           type:'fabric', color:'Skin',      width:140, price:7.90, supplier:'Lace&Co'},
+    {id:uid(),name:'Microfiber knit',  sub:'190 gsm nylon/EA',      type:'fabric', color:'Rosewood',  width:160, price:5.20, supplier:'Lace&Co'},
+    {id:uid(),name:'Rib 1×1',          sub:'neck band',             type:'fabric', color:'PFD white', width:90,  price:4.40, supplier:'Textura Mills'},
+    {id:uid(),name:'Waist elastic 25mm', sub:'plush back', type:'elastic', color:'Black', width:0, price:0.35, supplier:'Bandex'},
+    {id:uid(),name:'Strap elastic 12 mm', sub:'with slides',        type:'elastic', color:'Black',    width:0,  price:0.42, supplier:'Bandex'},
+    {id:uid(),name:'Underband elastic 18 mm', sub:'',               type:'elastic', color:'Black',    width:0,  price:0.38, supplier:'Bandex'},
+    {id:uid(),name:'Sew thread',       sub:'core-spun 120',         type:'thread', color:'match',     width:0,  price:0.004,supplier:'Corex'},
+    {id:uid(),name:'Button 18L',       sub:'corozo',                type:'trim',   color:'Natural',   width:0,  price:0.09, supplier:'Nottery'},
+    {id:uid(),name:'Hook & eye tape 3×2', sub:'bra closure',        type:'trim',   color:'Black',     width:0,  price:0.28, supplier:'Nottery'},
+    {id:uid(),name:'Ring & slide set', sub:'nylon coated',          type:'trim',   color:'Black',     width:0,  price:0.12, supplier:'Nottery'},
+    {id:uid(),name:'Underwire pair',   sub:'size-graded',           type:'trim',   color:'—',         width:0,  price:0.31, supplier:'Wireform'},
+    {id:uid(),name:'Care label set',   sub:'woven + care',          type:'accessory', color:'—',      width:0,  price:0.06, supplier:'Labelia'},
+    {id:uid(),name:'Gusset lining',    sub:'100% cotton jersey',    type:'fabric', color:'PFD white', width:150, price:3.10, supplier:'Textura Mills'},
+  ];
+  const M=n=>mats.find(m=>m.name===n).id;
+  const styles=[
+    {id:uid(),code:'SL-TSH-001',name:'Core crew tee',category:'tshirt',season:'SS26',status:'Production',
+     desc:'6-size unisex crew neck, set-in sleeve.',colorways:[{name:'White',hex:'#f4f2ec'},{name:'Navy',hex:'#27364e'},{name:'Sage',hex:'#9db49a'}],
+     bom:[{matId:M('Single jersey'),placement:'Body + sleeves',qty:1.25,unit:'m',waste:6},
+          {matId:M('Rib 1×1'),placement:'Neck band',qty:0.08,unit:'m',waste:10},
+          {matId:M('Sew thread'),placement:'Assembly',qty:110,unit:'m',waste:5},
+          {matId:M('Care label set'),placement:'Side seam',qty:1,unit:'pc',waste:0}],
+     pom:[{code:'A',name:'Body length HPS',base:72,step:2,tol:1},
+          {code:'B',name:'Chest 1/2',base:52,step:2.5,tol:1},
+          {code:'C',name:'Sleeve length',base:22,step:0.8,tol:0.5},
+          {code:'D',name:'Neck width',base:18,step:0.4,tol:0.3}],
+     markers:[]},
+    {id:uid(),code:'SL-SHT-004',name:'Everyday poplin shirt',category:'shirt',season:'SS26',status:'Sampling',
+     desc:'Long sleeve, one-piece collar stand, single pocket.',colorways:[{name:'Sky',hex:'#a9c8e8'},{name:'White',hex:'#f4f2ec'}],
+     bom:[{matId:M('Poplin'),placement:'Body + sleeves',qty:1.85,unit:'m',waste:8},
+          {matId:M('Button 18L'),placement:'Placket + cuffs',qty:11,unit:'pc',waste:5},
+          {matId:M('Sew thread'),placement:'Assembly',qty:160,unit:'m',waste:5},
+          {matId:M('Care label set'),placement:'Side seam',qty:1,unit:'pc',waste:0}],
+     pom:[{code:'A',name:'Body length HPS',base:76,step:2,tol:1},
+          {code:'B',name:'Chest 1/2',base:56,step:2.5,tol:1},
+          {code:'C',name:'Sleeve length',base:62,step:1,tol:0.7},
+          {code:'D',name:'Collar',base:39,step:1,tol:0.3}],
+     markers:[]},
+    {id:uid(),code:'SL-TRS-002',name:'Straight chino',category:'trouser',season:'FW26',status:'Development',
+     desc:'Mid-rise straight leg, slant pockets, fly shield.',colorways:[{name:'Navy',hex:'#27364e'},{name:'Stone',hex:'#c9bfa8'}],
+     bom:[{matId:M('Stretch twill'),placement:'Legs + waistband',qty:1.45,unit:'m',waste:9},
+          {matId:M('Gusset lining'),placement:'Pocket bags',qty:0.30,unit:'m',waste:8},
+          {matId:M('Button 18L'),placement:'Waistband',qty:1,unit:'pc',waste:0},
+          {matId:M('Sew thread'),placement:'Assembly',qty:190,unit:'m',waste:5},
+          {matId:M('Care label set'),placement:'Waistband',qty:1,unit:'pc',waste:0}],
+     pom:[{code:'A',name:'Outseam',base:104,step:1.5,tol:1},
+          {code:'B',name:'Waist 1/2',base:41,step:2.5,tol:0.7},
+          {code:'C',name:'Thigh 1/2',base:31,step:1.2,tol:0.5},
+          {code:'D',name:'Leg opening 1/2',base:18,step:0.6,tol:0.4}],
+     markers:[]},
+    {id:uid(),code:'SL-BRA-010',name:'Wirefree T-shirt bra',category:'bra',season:'FW26',status:'Development',
+     desc:'Two-part cup, powernet wing, size range 32A–42D.',colorways:[{name:'Black',hex:'#191919'},{name:'Rosewood',hex:'#b0766f'},{name:'Skin',hex:'#d8b49a'}],
+     bom:[{matId:M('Cup foam laminate'),placement:'Cups',qty:0.18,unit:'m',waste:12},
+          {matId:M('Powernet'),placement:'Wings + gore',qty:0.16,unit:'m',waste:10},
+          {matId:M('Strap elastic 12 mm'),placement:'Straps',qty:0.9,unit:'m',waste:4},
+          {matId:M('Underband elastic 18 mm'),placement:'Under band',qty:0.75,unit:'m',waste:4},
+          {matId:M('Hook & eye tape 3×2'),placement:'Back closure',qty:1,unit:'pc',waste:0},
+          {matId:M('Ring & slide set'),placement:'Straps',qty:2,unit:'pc',waste:0},
+          {matId:M('Sew thread'),placement:'Assembly',qty:70,unit:'m',waste:5},
+          {matId:M('Care label set'),placement:'Wing',qty:1,unit:'pc',waste:0}],
+     pom:[{code:'A',name:'Under band relaxed',base:62,step:5,tol:1},
+          {code:'B',name:'Cup depth',base:11.5,step:0.9,tol:0.4},
+          {code:'C',name:'Wing height CB',base:9.8,step:0.4,tol:0.3},
+          {code:'D',name:'Strap length',base:38,step:1,tol:0.5}],
+     markers:[]},
+    {id:uid(),code:'SL-PTY-011',name:'Mid-rise brief',category:'panty',season:'FW26',status:'Concept',
+     desc:'Microfiber brief, cotton gusset, clean-finish elastic.',colorways:[{name:'Black',hex:'#191919'},{name:'Rosewood',hex:'#b0766f'}],
+     bom:[{matId:M('Microfiber knit'),placement:'Front + back',qty:0.28,unit:'m',waste:8},
+          {matId:M('Gusset lining'),placement:'Gusset',qty:0.05,unit:'m',waste:8},
+          {matId:M('Waist elastic 25mm'),placement:'Waist',qty:0.72,unit:'m',waste:4},
+          {matId:M('Sew thread'),placement:'Assembly',qty:45,unit:'m',waste:5},
+          {matId:M('Care label set'),placement:'Back',qty:1,unit:'pc',waste:0}],
+     pom:[{code:'A',name:'Waist 1/2 relaxed',base:33,step:2,tol:0.7},
+          {code:'B',name:'Side seam',base:24,step:0.7,tol:0.4},
+          {code:'C',name:'Leg opening 1/2',base:26,step:1,tol:0.5},
+          {code:'D',name:'Gusset width',base:6.5,step:0.2,tol:0.2}],
+     markers:[]},
+  ];
+  return {
+    styles, materials:mats,
+    seasons:['SS26','FW26'],
+    palettes:[
+      {id:uid(),name:'Core SS26',colors:[{name:'White',hex:'#f4f2ec'},{name:'Navy',hex:'#27364e'},{name:'Sky',hex:'#a9c8e8'},{name:'Sage',hex:'#9db49a'},{name:'Stone',hex:'#c9bfa8'}]},
+      {id:uid(),name:'Intimates FW26',colors:[{name:'Black',hex:'#191919'},{name:'Rosewood',hex:'#b0766f'},{name:'Skin',hex:'#d8b49a'},{name:'Plum',hex:'#6d4460'}]},
+    ],
+  };
+}
+const matById=id=>P.materials.find(m=>m.id===id);
+const styleById=id=>P.styles.find(s=>s.id===id);
+const usedBy=matId=>P.styles.filter(s=>s.bom.some(b=>b.matId===matId)).length;
+const lineCost=b=>{const m=matById(b.matId); return m? b.qty*(1+(b.waste||0)/100)*m.price : 0;};
+const styleCost=s=>s.bom.reduce((a,b)=>a+lineCost(b),0);
+
+function persist(){ try{ localStorage.setItem('seamline-plm-autosave', JSON.stringify({data:P, seq})); }catch{} }
+
+/* =====================================================================
+   ROUTER + RENDER
+   ===================================================================== */
+const R={view:'styles', styleId:null, tab:'bom', q:'', fSeason:'', fStatus:''};
+
+function renderApp(){
+  document.querySelectorAll('nav .nbtn[data-nav]').forEach(b=>
+    b.classList.toggle('on', b.dataset.nav===R.view || (R.view==='style' && b.dataset.nav==='styles')));
+  const m=$('main');
+  if(R.view==='styles')    m.innerHTML=htmlStyles();
+  else if(R.view==='style')m.innerHTML=htmlStyleDetail();
+  else if(R.view==='materials')m.innerHTML=htmlMaterials();
+  else m.innerHTML=htmlAdmin();
+}
+
+/* ---------- styles list ---------- */
+function htmlStyles(){
+  let list=P.styles;
+  const q=R.q.trim().toLowerCase();
+  if(q) list=list.filter(s=>(s.name+' '+s.code+' '+s.season).toLowerCase().includes(q));
+  if(R.fSeason) list=list.filter(s=>s.season===R.fSeason);
+  if(R.fStatus) list=list.filter(s=>s.status===R.fStatus);
+  return `<h2 class="pg">Styles</h2><div class="sub">${P.styles.length} styles in the library — click a card to open.</div>
+  <div class="bar">
+    <select data-flt="season"><option value="">All seasons</option>${P.seasons.map(s=>`<option${R.fSeason===s?' selected':''}>${esc(s)}</option>`).join('')}</select>
+    <select data-flt="status"><option value="">All statuses</option>${STATUS.map(([s])=>`<option${R.fStatus===s?' selected':''}>${s}</option>`).join('')}</select>
+    <span style="flex:1"></span>
+    <button class="btn primary" data-act="newStyle">+ New style</button>
+  </div>`+
+  (list.length? `<div class="grid">`+list.map(s=>`
+    <div class="card" data-open-style="${s.id}">
+      <div class="sk">${SKETCHES[s.category]||''}</div>
+      <div class="code">${esc(s.code)} · ${catName(s.category)}</div>
+      <div class="nm">${esc(s.name)}</div>
+      <div class="row">
+        <span class="chip">${esc(s.season)}</span>
+        <span class="chip status" style="background:${statusColor(s.status)}">${s.status.toUpperCase()}</span>
+        <span class="cost">${money(styleCost(s))}</span>
+      </div>
+      <div class="row">${s.colorways.map(c=>`<span class="dot" title="${esc(c.name)}" style="background:${c.hex}"></span>`).join('')}
+        <span style="margin-left:auto; font-size:10.5px; color:var(--mut)">${s.markers.length?`⚏ ${s.markers.length} marker${s.markers.length>1?'s':''}`:''}</span></div>
+    </div>`).join('')+`</div>`
+  : `<div class="empty">No styles match. Clear filters or create one.</div>`);
+}
+
+/* ---------- style detail ---------- */
+function htmlStyleDetail(){
+  const s=styleById(R.styleId);
+  if(!s){R.view='styles'; return htmlStyles();}
+  const fabricM=s.bom.filter(b=>{const m=matById(b.matId);return m&&m.type==='fabric';})
+                    .reduce((a,b)=>a+b.qty*(1+(b.waste||0)/100),0);
+  return `<div class="crumb"><button class="back" data-nav="styles">← Styles</button>
+     <span class="chip status" style="background:${statusColor(s.status)}">${s.status.toUpperCase()}</span>
+     <span style="flex:1"></span>
+     <button class="btn mini danger" data-act="delStyle">Delete style</button></div>
+  <div id="dhead">
+    <div class="sk">${SKETCHES[s.category]||''}</div>
+    <div class="fields">
+      <div class="f"><label>Style name</label><input data-sf="name" value="${esc(s.name)}"></div>
+      <div class="f"><label>Code</label><input data-sf="code" value="${esc(s.code)}"></div>
+      <div class="f"><label>Category</label><select data-sf="category">${CATS.map(([v,n])=>`<option value="${v}"${s.category===v?' selected':''}>${n}</option>`).join('')}</select></div>
+      <div class="f"><label>Season</label><select data-sf="season">${P.seasons.map(x=>`<option${s.season===x?' selected':''}>${esc(x)}</option>`).join('')}</select></div>
+      <div class="f"><label>Status</label><select data-sf="status">${STATUS.map(([x])=>`<option${s.status===x?' selected':''}>${x}</option>`).join('')}</select></div>
+      <div class="f"><label>Colorways</label><div class="cwrow">
+        ${s.colorways.map((c,i)=>`<span class="cw"><span class="dot" style="background:${c.hex}"></span>${esc(c.name)}<button class="x" data-del-cw="${i}">✕</button></span>`).join('')}
+        <select data-add-cw style="background:var(--panel2); border:1px solid var(--edge); border-radius:7px; color:var(--mut); padding:3px 6px; font-size:11px">
+          <option value="">+ colour…</option>
+          ${P.palettes.map(p=>`<optgroup label="${esc(p.name)}">${p.colors.map(c=>`<option value="${esc(c.name)}|${c.hex}">${esc(c.name)}</option>`).join('')}</optgroup>`).join('')}
+        </select></div></div>
+      <div class="f wide"><label>Description</label><textarea data-sf="desc">${esc(s.desc)}</textarea></div>
+    </div>
+    <div class="side">
+      <div class="kv"><span>Materials cost</span><b class="acc" id="kCost">${money(styleCost(s))}</b></div>
+      <div class="kv"><span>BOM lines</span><b>${s.bom.length}</b></div>
+      <div class="kv"><span>Fabric in BOM</span><b id="kFab">${fabricM.toFixed(2)} m</b></div>
+      <div class="kv"><span>Measurements</span><b>${s.pom.length} POM</b></div>
+      <div class="kv"><span>Markers linked</span><b>${s.markers.length}</b></div>
+      <div class="kv"><span>Best utilization</span><b>${s.markers.length? Math.max(...s.markers.map(k=>k.util)).toFixed(1)+'%':'—'}</b></div>
+    </div>
+  </div>
+  <div class="tabs">
+    <button class="tab${R.tab==='bom'?' on':''}" data-tab="bom">Bill of Materials</button>
+    <button class="tab${R.tab==='pom'?' on':''}" data-tab="pom">Measurements</button>
+    <button class="tab${R.tab==='cad'?' on':''}" data-tab="cad">CAD · Markers</button>
+  </div>
+  ${R.tab==='bom'? htmlBOM(s) : R.tab==='pom'? htmlPOM(s) : htmlCAD(s)}`;
+}
+
+function htmlBOM(s){
+  return `<table class="t"><tr><th style="width:17%">Placement</th><th style="width:24%">Material</th><th>Detail</th>
+    <th style="width:80px">Qty</th><th style="width:46px">Unit</th><th style="width:76px">Waste %</th>
+    <th class="num" style="width:80px">@ Price</th><th class="num" style="width:86px">Line cost</th><th style="width:34px"></th></tr>
+  ${s.bom.map((b,i)=>{const m=matById(b.matId);
+    return `<tr>
+      <td><input data-bom="${i}:placement" value="${esc(b.placement)}"></td>
+      <td><select data-bom="${i}:matId">${P.materials.map(x=>`<option value="${x.id}"${b.matId===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></td>
+      <td style="color:var(--mut); font-size:11.5px">${m?esc(m.sub||'')+(m.color?' · '+esc(m.color):''):'<span style="color:var(--bad)">missing material</span>'}</td>
+      <td><input type="number" step="0.01" min="0" data-bom="${i}:qty" value="${b.qty}"></td>
+      <td style="color:var(--mut)">${b.unit}</td>
+      <td><input type="number" step="1" min="0" max="60" data-bom="${i}:waste" value="${b.waste||0}"></td>
+      <td class="num" data-price="${i}">${m?money(m.price):'—'}</td>
+      <td class="num" data-lc="${i}"><b>${money(lineCost(b))}</b></td>
+      <td><button class="xd" data-del-bom="${i}">✕</button></td></tr>`;}).join('')}
+  <tr class="tot"><td colspan="7">Total materials cost / garment</td><td class="num" id="bomTotal">${money(styleCost(s))}</td><td></td></tr>
+  </table>
+  <div class="bar" style="margin-top:12px"><button class="btn mini" data-act="addBom">+ Add line</button>
+  <span class="note">Line cost = qty × (1 + waste) × price. Prices come from the Materials library; fabric consumption can be set from a nested marker on the CAD tab.</span></div>`;
+}
+
+function htmlPOM(s){
+  const sizes=pomSizes(s.category);
+  return `<table class="t"><tr><th style="width:52px">Code</th><th style="width:22%">Point of measure</th>
+    <th style="width:76px">Base (${sizes[2]})</th><th style="width:70px">Grade ±</th><th style="width:64px">Tol ±</th>
+    ${sizes.map(z=>`<th class="num">${z}</th>`).join('')}<th style="width:34px"></th></tr>
+  ${s.pom.map((p,i)=>`<tr>
+    <td><input data-pom="${i}:code" value="${esc(p.code)}"></td>
+    <td><input data-pom="${i}:name" value="${esc(p.name)}"></td>
+    <td><input type="number" step="0.1" data-pom="${i}:base" value="${p.base}"></td>
+    <td><input type="number" step="0.1" data-pom="${i}:step" value="${p.step}"></td>
+    <td><input type="number" step="0.1" data-pom="${i}:tol" value="${p.tol}"></td>
+    ${sizes.map((z,zi)=>`<td class="num" data-pomv="${i}:${zi}">${(p.base+(zi-2)*p.step).toFixed(1)}</td>`).join('')}
+    <td><button class="xd" data-del-pom="${i}">✕</button></td></tr>`).join('')}
+  </table>
+  <div class="bar" style="margin-top:12px"><button class="btn mini" data-act="addPom">+ Add point of measure</button>
+  <span class="note">All measurements in cm. Size run for ${catName(s.category)}: ${sizes.join(' · ')} — graded linearly from the base size (${sizes[2]}).</span></div>`;
+}
+
+function htmlCAD(s){
+  return `<div id="drop">Drop a <b>.seamline.json</b> marker file here — or <button class="btn mini" data-act="pickMk">browse…</button><br>
+    <span style="font-size:11px">Exported from Seamline Marker (Save). PLM measures it, thumbnails it and links it to this style.</span></div>
+  ${s.markers.length? `<div class="mkcards">`+s.markers.map((k,i)=>`
+    <div class="mkcard">
+      <h4>⚏ ${esc(k.name)} <span style="color:var(--mut); font-weight:400; font-size:10.5px">· imported ${k.importedISO}</span></h4>
+      <div class="thumb">${k.thumb}</div>
+      <div class="stats">
+        <span>len <b>${k.len} cm</b></span><span>util <b class="acc">${k.util}%</b></span>
+        <span>width <b>${k.width} cm</b></span><span>garments <b>${k.garments}</b></span>
+        <span>ratio <b>${esc(k.ratio||'—')}</b></span>
+      </div>
+      <div class="mkrow">
+        <span style="font-size:12px">fabric <b style="color:var(--acc)">${k.consumption} m</b> / garment</span>
+        <span style="flex:1"></span>
+        <button class="btn mini" data-mk-apply="${i}" title="Set the first fabric BOM line's qty to this consumption">Apply to BOM</button>
+        <button class="btn mini danger" data-mk-del="${i}">Remove</button>
+      </div>
+      ${k.skipped?`<div class="note" style="color:var(--warn)">⚠ ${k.skipped} piece(s) had unknown geometry and were skipped.</div>`:''}
+    </div>`).join('')+`</div>`
+  : `<div class="empty">No markers linked yet. Nest this style in <a href="https://gellerbatra-max.github.io/seamline-marker/" target="_blank" style="color:var(--acc)">Seamline Marker</a>, save the marker, and drop the file above.</div>`}`;
+}
+
+/* ---------- materials ---------- */
+function htmlMaterials(){
+  return `<h2 class="pg">Materials</h2><div class="sub">${P.materials.length} materials — prices feed every BOM live.</div>
+  <div class="bar"><button class="btn primary" data-act="addMat">+ New material</button></div>
+  <table class="t"><tr><th style="width:16%">Name</th><th style="width:17%">Detail</th><th style="width:110px">Type</th>
+    <th style="width:12%">Colour</th><th style="width:80px">Width cm</th><th style="width:90px">Price/unit</th>
+    <th style="width:14%">Supplier</th><th class="num">Used by</th><th style="width:34px"></th></tr>
+  ${P.materials.map(m=>`<tr>
+    <td><input data-mat="${m.id}:name" value="${esc(m.name)}"></td>
+    <td><input data-mat="${m.id}:sub" value="${esc(m.sub||'')}"></td>
+    <td><select data-mat="${m.id}:type">${MAT_TYPES.map(([v,n])=>`<option value="${v}"${m.type===v?' selected':''}>${n}</option>`).join('')}</select></td>
+    <td><input data-mat="${m.id}:color" value="${esc(m.color||'')}"></td>
+    <td><input type="number" step="1" min="0" data-mat="${m.id}:width" value="${m.width||0}"></td>
+    <td><input type="number" step="0.01" min="0" data-mat="${m.id}:price" value="${m.price}"></td>
+    <td><input data-mat="${m.id}:supplier" value="${esc(m.supplier||'')}"></td>
+    <td class="num">${usedBy(m.id)||'—'}</td>
+    <td><button class="xd" data-del-mat="${m.id}">✕</button></td></tr>`).join('')}
+  </table>
+  <div class="note">Price is per metre for fabrics/elastics/thread and per piece for trims. Deleting is blocked while a material is used in any BOM.</div>`;
+}
+
+/* ---------- palettes & seasons ---------- */
+function htmlAdmin(){
+  return `<h2 class="pg">Palettes &amp; Seasons</h2><div class="sub">Colour palettes feed style colorways; seasons feed the style header.</div>
+  ${P.palettes.map(p=>`<div class="pal"><h3>${esc(p.name)}</h3>
+    <div class="swatches">${p.colors.map((c,i)=>`
+      <div class="sw"><div class="c" style="background:${c.hex}"><button class="x" data-del-col="${p.id}:${i}">✕</button></div>${esc(c.name)}</div>`).join('')}</div>
+    <div class="addsw"><input type="color" value="#9db49a" data-newcol-hex="${p.id}"><input type="text" placeholder="colour name" data-newcol-nm="${p.id}">
+      <button class="btn mini" data-add-col="${p.id}">Add colour</button></div></div>`).join('')}
+  <div class="bar"><input type="text" id="newPal" placeholder="new palette name"><button class="btn mini" data-act="addPal">+ Palette</button></div>
+  <div class="pal"><h3>Seasons</h3>
+    <div class="cwrow">${P.seasons.map((z,i)=>`<span class="cw">${esc(z)}<button class="x" data-del-season="${i}">✕</button></span>`).join('')}</div>
+    <div class="addsw"><input type="text" id="newSeason" placeholder="e.g. SS27"><button class="btn mini" data-act="addSeason">+ Season</button></div></div>`;
+}
+
+/* =====================================================================
+   EVENTS
+   ===================================================================== */
+function toast(msg,kind){
+  const t=document.createElement('div'); t.className='toast'+(kind?' '+kind:''); t.textContent=msg;
+  $('toasts').appendChild(t);
+  setTimeout(()=>{t.style.opacity='0'; t.style.transition='opacity .3s'; setTimeout(()=>t.remove(),320);},2600);
+}
+document.querySelector('nav').addEventListener('click',e=>{
+  const n=e.target.closest('[data-nav]'); if(n){R.view=n.dataset.nav; renderApp(); return;}
+  const x=e.target.closest('[data-ext]'); if(x) window.open(x.dataset.ext,'_blank');
+});
+$('q').addEventListener('input',e=>{R.q=e.target.value; if(R.view!=='styles'){R.view='styles';} renderApp();});
+
+$('main').addEventListener('click',e=>{
+  const s=R.styleId?styleById(R.styleId):null;
+  const t=e.target;
+  const open=t.closest('[data-open-style]'); if(open){R.view='style'; R.styleId=open.dataset.openStyle; R.tab='bom'; renderApp(); return;}
+  const nav=t.closest('[data-nav]'); if(nav){R.view=nav.dataset.nav; renderApp(); return;}
+  const tab=t.closest('[data-tab]'); if(tab){R.tab=tab.dataset.tab; renderApp(); return;}
+  const act=t.closest('[data-act]');
+  if(act){
+    switch(act.dataset.act){
+      case 'newStyle':{
+        const st={id:uid(),code:'SL-NEW-'+String(P.styles.length+1).padStart(3,'0'),name:'New style',category:'tshirt',
+          season:P.seasons[0]||'SS26',status:'Concept',desc:'',colorways:[],bom:[],pom:[],markers:[]};
+        P.styles.unshift(st); persist(); R.view='style'; R.styleId=st.id; R.tab='bom'; renderApp();
+        toast('Style created'); return;}
+      case 'delStyle':
+        if(!confirm(`Delete style ${s.code} — ${s.name}?`)) return;
+        P.styles=P.styles.filter(x=>x.id!==s.id); persist(); R.view='styles'; renderApp(); toast('Style deleted'); return;
+      case 'addBom':
+        s.bom.push({matId:P.materials[0].id,placement:'',qty:1,unit:UNIT_OF[P.materials[0].type],waste:0});
+        persist(); renderApp(); return;
+      case 'addPom':
+        s.pom.push({code:'',name:'',base:0,step:0,tol:0.5}); persist(); renderApp(); return;
+      case 'pickMk': $('fileMk').click(); return;
+      case 'addMat':
+        P.materials.unshift({id:uid(),name:'New material',sub:'',type:'fabric',color:'',width:150,price:0,supplier:''});
+        persist(); renderApp(); return;
+      case 'addPal':{
+        const nm=$('newPal').value.trim(); if(!nm) return toast('Name the palette first','warn');
+        P.palettes.push({id:uid(),name:nm,colors:[]}); persist(); renderApp(); return;}
+      case 'addSeason':{
+        const nm=$('newSeason').value.trim(); if(!nm) return toast('Type a season first','warn');
+        if(!P.seasons.includes(nm)) P.seasons.push(nm); persist(); renderApp(); return;}
+    }
+  }
+  const db=t.closest('[data-del-bom]'); if(db){s.bom.splice(+db.dataset.delBom,1); persist(); renderApp(); return;}
+  const dp=t.closest('[data-del-pom]'); if(dp){s.pom.splice(+dp.dataset.delPom,1); persist(); renderApp(); return;}
+  const dc=t.closest('[data-del-cw]');  if(dc){s.colorways.splice(+dc.dataset.delCw,1); persist(); renderApp(); return;}
+  const dm=t.closest('[data-del-mat]');
+  if(dm){const id=dm.dataset.delMat;
+    if(usedBy(id)) return toast('In use by '+usedBy(id)+' style(s) — remove from BOMs first','warn');
+    P.materials=P.materials.filter(m=>m.id!==id); persist(); renderApp(); return;}
+  const ma=t.closest('[data-mk-apply]');
+  if(ma){const k=s.markers[+ma.dataset.mkApply];
+    let line=s.bom.find(b=>{const m=matById(b.matId);return m&&m.type==='fabric';});
+    if(!line) return toast('No fabric line in the BOM to apply to','warn');
+    line.qty=k.consumption; persist(); R.tab='bom'; renderApp();
+    toast(`BOM fabric qty set to ${k.consumption} m/garment from ${k.name}`); return;}
+  const md=t.closest('[data-mk-del]'); if(md){s.markers.splice(+md.dataset.mkDel,1); persist(); renderApp(); return;}
+  const delc=t.closest('[data-del-col]');
+  if(delc){const [pid,ci]=delc.dataset.delCol.split(':'); const pal=P.palettes.find(p=>p.id===pid);
+    pal.colors.splice(+ci,1); persist(); renderApp(); return;}
+  const addc=t.closest('[data-add-col]');
+  if(addc){const pid=addc.dataset.addCol;
+    const hex=document.querySelector(`[data-newcol-hex="${pid}"]`).value;
+    const nm=document.querySelector(`[data-newcol-nm="${pid}"]`).value.trim()||hex;
+    P.palettes.find(p=>p.id===pid).colors.push({name:nm,hex}); persist(); renderApp(); return;}
+  const ds=t.closest('[data-del-season]'); if(ds){P.seasons.splice(+ds.dataset.delSeason,1); persist(); renderApp(); return;}
+});
+
+$('main').addEventListener('input',e=>{
+  const t=e.target, s=R.styleId?styleById(R.styleId):null;
+  if(t.dataset.sf && s){ s[t.dataset.sf]=t.value; persist();
+    if(t.tagName==='SELECT') renderApp();       // category/season/status affect chrome
+    return; }
+  if(t.dataset.bom && s){
+    const [i,f]=t.dataset.bom.split(':'); const b=s.bom[+i];
+    if(f==='qty'||f==='waste') b[f]=+t.value||0;
+    else if(f==='matId'){ b.matId=t.value; const m=matById(t.value); b.unit=UNIT_OF[m.type]; persist(); renderApp(); return; }
+    else b[f]=t.value;
+    persist();
+    const lc=document.querySelector(`[data-lc="${i}"]`); if(lc) lc.innerHTML='<b>'+money(lineCost(b))+'</b>';
+    const bt=$('bomTotal'); if(bt) bt.textContent=money(styleCost(s));
+    const kc=$('kCost'); if(kc) kc.textContent=money(styleCost(s));
+    return;
+  }
+  if(t.dataset.pom && s){
+    const [i,f]=t.dataset.pom.split(':'); const p=s.pom[+i];
+    p[f]=(f==='code'||f==='name')?t.value:(+t.value||0);
+    persist();
+    if(f==='base'||f==='step'){ const sizes=pomSizes(s.category);
+      sizes.forEach((z,zi)=>{const c=document.querySelector(`[data-pomv="${i}:${zi}"]`); if(c) c.textContent=(p.base+(zi-2)*p.step).toFixed(1);}); }
+    return;
+  }
+  if(t.dataset.mat){
+    const [id,f]=t.dataset.mat.split(':'); const m=matById(id);
+    m[f]=(f==='price'||f==='width')?(+t.value||0):t.value;
+    persist();
+    if(t.tagName==='SELECT') renderApp();
+    return;
+  }
+});
+$('main').addEventListener('change',e=>{
+  const t=e.target, s=R.styleId?styleById(R.styleId):null;
+  if(t.dataset.flt!==undefined){ if(t.dataset.flt==='season')R.fSeason=t.value; else R.fStatus=t.value; renderApp(); return; }
+  if(t.dataset.addCw!==undefined && s && t.value){
+    const [name,hex]=t.value.split('|'); s.colorways.push({name,hex}); persist(); renderApp(); return; }
+});
+
+/* ---------- marker import ---------- */
+function importMarkerFiles(files){
+  const s=styleById(R.styleId); if(!s) return;
+  [...files].forEach(f=>{
+    const rd=new FileReader();
+    rd.onload=()=>{
+      try{
+        const doc=JSON.parse(rd.result);
+        if(doc.app!=='seamline-marker'||!doc.marker) throw 0;
+        const a=analyzeMarker(doc.marker);
+        s.markers.push(a); persist(); renderApp();
+        toast(`Marker linked — ${a.len} cm · ${a.util}% · ${a.consumption} m/garment`);
+      }catch{ toast(`${f.name}: not a Seamline marker file`,'bad'); }
+    };
+    rd.readAsText(f);
+  });
+}
+$('fileMk').addEventListener('change',e=>{importMarkerFiles(e.target.files); e.target.value='';});
+$('main').addEventListener('dragover',e=>{const d=e.target.closest('#drop'); if(d){e.preventDefault(); d.classList.add('over');}});
+$('main').addEventListener('dragleave',e=>{const d=e.target.closest('#drop'); if(d) d.classList.remove('over');});
+$('main').addEventListener('drop',e=>{const d=e.target.closest('#drop'); if(d){e.preventDefault(); d.classList.remove('over'); importMarkerFiles(e.dataTransfer.files);}});
+
+/* ---------- library save / open ---------- */
+$('bSave').onclick=()=>{
+  const doc={app:'seamline-plm',version:1,saved:new Date().toISOString(),seq,data:P};
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(doc,null,1)],{type:'application/json'}));
+  a.download='seamline-plm-library.json'; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+  toast('Library saved');
+};
+$('bOpen').onclick=()=>$('fileLib').click();
+$('fileLib').addEventListener('change',e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const rd=new FileReader();
+  rd.onload=()=>{ try{
+      const doc=JSON.parse(rd.result);
+      if(doc.app!=='seamline-plm'||!doc.data) throw 0;
+      P=doc.data; seq=doc.seq||1000; persist();
+      R.view='styles'; R.styleId=null; renderApp(); toast('Library loaded');
+    }catch{ toast('Not a Seamline PLM library file','bad'); } };
+  rd.readAsText(f); e.target.value='';
+});
+
+/* ---------- boot ---------- */
+(function boot(){
+  try{
+    const raw=localStorage.getItem('seamline-plm-autosave');
+    if(raw){ const doc=JSON.parse(raw);
+      if(doc.data&&doc.data.styles){ P=doc.data; seq=doc.seq||1000; } }
+  }catch{}
+  if(!P){ P=seed(); seq=1000; persist(); }
+  renderApp();
+})();
+</script>
+</body>
+</html>
