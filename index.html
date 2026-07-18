@@ -243,7 +243,6 @@
    ===================================================================== */
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const money=v=>(Math.round(v*100)/100).toFixed(2);
 let seq=1; const uid=()=>'id'+(seq++);
 
 /* ---------------- reference lists ---------------- */
@@ -258,8 +257,19 @@ const STATUS=[
 const statusColor=s=>(STATUS.find(x=>x[0]===s)||STATUS[0])[1];
 const CATS=[['tshirt','T-Shirt'],['shirt','Shirt'],['trouser','Trousers'],['bra','Bra'],['panty','Panty']];
 const catName=c=>(CATS.find(x=>x[0]===c)||CATS[0])[1];
-const MAT_TYPES=[['fabric','Fabric'],['elastic','Elastic'],['trim','Trim'],['thread','Thread'],['accessory','Accessory']];
-const UNIT_OF={fabric:'m', elastic:'m', thread:'m', trim:'pc', accessory:'pc'};
+/* material types double as BOM sections, in the order of the factory's
+   "Standardized Bill Of Material Sheet" (MAS-style) */
+const MAT_TYPES=[['fabric','Fabric'],['lace','Lace / Embroidery'],['stripcut','Strip Cut'],
+  ['elastic','Elastic / Tape'],['trim','Trim / Component'],['label','Label / Transfer'],
+  ['thread','Thread'],['packing','Packaging']];
+const SECTION_OF={fabric:'Fabrics', lace:'Lace / Embroidery', stripcut:'Strip Cuts',
+  elastic:'Elastic / Tape', trim:'Trims / Components', label:'Label / Transfers',
+  thread:'Thread', packing:'Packaging'};
+const UNIT_OF={fabric:'m', lace:'m', stripcut:'m', elastic:'m', thread:'m', trim:'pc', label:'pc', packing:'pc'};
+const UOMS=['m','yds','pc','pair','set','cone','kg'];
+const CUT_DIRS=[['','—'],['1','1 · One garment one way'],['2','2 · All garment one way'],
+  ['3','3 · Stripe match · one gmt'],['4','4 · Stripe match · all gmt']];
+const WASTE_DEFAULT=3;   // the standardized sheets carry 3% on almost every line
 
 /* POM size columns per category (base size at index 2) */
 const POM_SIZES={ bra:['32','34','36','38','40','42'], default:['XS','S','M','L','XL','XXL'] };
@@ -389,23 +399,23 @@ function analyzeMarker(m){
 let P=null;
 function seed(){
   const mats=[
-    {id:uid(),name:'Single jersey',    sub:'180 gsm combed cotton', type:'fabric', color:'PFD white', width:160, price:3.80, supplier:'Textura Mills'},
-    {id:uid(),name:'Poplin',           sub:'115 gsm cotton',        type:'fabric', color:'Sky blue',  width:145, price:4.20, supplier:'Textura Mills'},
-    {id:uid(),name:'Stretch twill',    sub:'240 gsm cotton/EA',     type:'fabric', color:'Navy',      width:150, price:6.10, supplier:'Denimline'},
-    {id:uid(),name:'Powernet',         sub:'wings & band',          type:'fabric', color:'Black',     width:150, price:5.60, supplier:'Lace&Co'},
-    {id:uid(),name:'Cup foam laminate',sub:'spacer 3 mm',           type:'fabric', color:'Skin',      width:140, price:7.90, supplier:'Lace&Co'},
-    {id:uid(),name:'Microfiber knit',  sub:'190 gsm nylon/EA',      type:'fabric', color:'Rosewood',  width:160, price:5.20, supplier:'Lace&Co'},
-    {id:uid(),name:'Rib 1×1',          sub:'neck band',             type:'fabric', color:'PFD white', width:90,  price:4.40, supplier:'Textura Mills'},
-    {id:uid(),name:'Waist elastic 25mm', sub:'plush back', type:'elastic', color:'Black', width:0, price:0.35, supplier:'Bandex'},
-    {id:uid(),name:'Strap elastic 12 mm', sub:'with slides',        type:'elastic', color:'Black',    width:0,  price:0.42, supplier:'Bandex'},
-    {id:uid(),name:'Underband elastic 18 mm', sub:'',               type:'elastic', color:'Black',    width:0,  price:0.38, supplier:'Bandex'},
-    {id:uid(),name:'Sew thread',       sub:'core-spun 120',         type:'thread', color:'match',     width:0,  price:0.004,supplier:'Corex'},
-    {id:uid(),name:'Button 18L',       sub:'corozo',                type:'trim',   color:'Natural',   width:0,  price:0.09, supplier:'Nottery'},
-    {id:uid(),name:'Hook & eye tape 3×2', sub:'bra closure',        type:'trim',   color:'Black',     width:0,  price:0.28, supplier:'Nottery'},
-    {id:uid(),name:'Ring & slide set', sub:'nylon coated',          type:'trim',   color:'Black',     width:0,  price:0.12, supplier:'Nottery'},
-    {id:uid(),name:'Underwire pair',   sub:'size-graded',           type:'trim',   color:'—',         width:0,  price:0.31, supplier:'Wireform'},
-    {id:uid(),name:'Care label set',   sub:'woven + care',          type:'accessory', color:'—',      width:0,  price:0.06, supplier:'Labelia'},
-    {id:uid(),name:'Gusset lining',    sub:'100% cotton jersey',    type:'fabric', color:'PFD white', width:150, price:3.10, supplier:'Textura Mills'},
+    {id:uid(),name:'Single jersey',    sub:'180 gsm',  type:'fabric', composition:'95% combed cotton 5% EA', article:'LPSJ030117', color:'PFD white', width:160, supplier:'Ocean Lanka'},
+    {id:uid(),name:'Poplin',           sub:'115 gsm',  type:'fabric', composition:'100% cotton',            article:'PPL-115',    color:'Sky blue',  width:145, supplier:'Textura Mills'},
+    {id:uid(),name:'Stretch twill',    sub:'240 gsm',  type:'fabric', composition:'97% cotton 3% EA',       article:'TWL-240ST',  color:'Navy',      width:150, supplier:'Denimline'},
+    {id:uid(),name:'Powernet',         sub:'wings & band', type:'fabric', composition:'80% PA 20% EA',      article:'34342M',     color:'Black',     width:180, supplier:'Best Pacific'},
+    {id:uid(),name:'Cup foam laminate',sub:'spacer 3 mm', type:'fabric', composition:'PU foam / PES knit',  article:'CM1050',     color:'Skin',      width:140, supplier:'Lantor Lanka'},
+    {id:uid(),name:'Microfiber knit',  sub:'190 gsm',  type:'fabric', composition:'92% PA 8% EA',           article:'RT00194A07', color:'Rosewood',  width:160, supplier:'Pacific Textile'},
+    {id:uid(),name:'Rib 1×1',          sub:'neck band', type:'fabric', composition:'95% cotton 5% EA',      article:'RIB-1x1-90', color:'PFD white', width:90,  supplier:'Textura Mills'},
+    {id:uid(),name:'Waist elastic 25mm', sub:'plush back', type:'elastic', composition:'', article:'SW054200', color:'Black', width:0, supplier:'Stretchline'},
+    {id:uid(),name:'Strap elastic 12 mm', sub:'with slides', type:'elastic', composition:'', article:'T5139',  color:'Black', width:0, supplier:'New Horizon'},
+    {id:uid(),name:'Underband elastic 18 mm', sub:'', type:'elastic', composition:'', article:'SW040921', color:'Black', width:0, supplier:'Stretchline'},
+    {id:uid(),name:'Sew thread',       sub:'core-spun 120', type:'thread', composition:'', article:'Epic 120', color:'match', width:0, supplier:'Coats'},
+    {id:uid(),name:'Button 18L',       sub:'corozo',   type:'trim', composition:'', article:'BTN-18L-COR', color:'Natural', width:0, supplier:'Nottery'},
+    {id:uid(),name:'Hook & eye tape 3×2', sub:'bra closure', type:'trim', composition:'', article:'258/872T', color:'Black', width:0, supplier:'Prym'},
+    {id:uid(),name:'Ring & slide set', sub:'nylon coated', type:'trim', composition:'', article:'7020012', color:'Black', width:0, supplier:'Fildan'},
+    {id:uid(),name:'Underwire pair',   sub:'size-graded', type:'trim', composition:'', article:'1096-06', color:'—', width:0, supplier:'Santoul'},
+    {id:uid(),name:'Care label set',   sub:'woven + care', type:'label', composition:'', article:'CL-SET-01', color:'—', width:0, supplier:'Labelia'},
+    {id:uid(),name:'Gusset lining',    sub:'jersey',   type:'fabric', composition:'100% cotton', article:'IM468927', color:'PFD white', width:150, supplier:'Evertex'},
   ];
   const M=n=>mats.find(m=>m.name===n).id;
   const styles=[
@@ -483,15 +493,47 @@ function seed(){
 const matById=id=>P.materials.find(m=>m.id===id);
 const styleById=id=>P.styles.find(s=>s.id===id);
 const usedBy=matId=>P.styles.filter(s=>s.bom.some(b=>b.matId===matId)).length;
-const lineCost=b=>{const m=matById(b.matId); return m? b.qty*(1+(b.waste||0)/100)*m.price : 0;};
-const styleCost=s=>s.bom.reduce((a,b)=>a+lineCost(b),0);
+/* gross = net × (1 + waste%) — the only rollup the BOM keeps; all pricing/costing
+   lives in the separate costing tool by design */
+const lineGross=b=>b.qty*(1+(b.waste||0)/100);
+const FABRIC_TYPES=['fabric','lace','stripcut'];
+const fabricGross=s=>s.bom.filter(b=>{const m=matById(b.matId);return m&&FABRIC_TYPES.includes(m.type)&&b.unit==='m';})
+  .reduce((a,b)=>a+lineGross(b),0);
 
 function persist(){ try{ localStorage.setItem('seamline-plm-autosave', JSON.stringify({data:P, seq})); }catch{} }
+
+/* upgrade libraries saved before the standardized-BOM redesign:
+   materials gain article/composition and lose price; BOM lines gain
+   spec/sizeSplit/cutDir/colour-matrix/remarks; styles gain header fields */
+function migratePLM(d){
+  for(const m of (d.materials||[])){
+    if(m.type==='accessory') m.type=/label/i.test(m.name)?'label':'packing';
+    if(m.article==null) m.article='';
+    if(m.composition==null) m.composition='';
+    delete m.price;
+  }
+  for(const s of (d.styles||[])){
+    if(s.customer==null) s.customer='';
+    if(s.sizeRange==null) s.sizeRange='';
+    if(s.orderQty==null) s.orderQty='';
+    if(s.team==null) s.team='';
+    for(const b of (s.bom||[])){
+      if(b.spec==null) b.spec='';
+      if(b.sizeSplit==null) b.sizeSplit='All';
+      if(b.cutDir==null) b.cutDir='';
+      if(b.col==null) b.col={};
+      if(b.remarks==null) b.remarks='';
+      if(b.waste==null) b.waste=WASTE_DEFAULT;
+      if(!UOMS.includes(b.unit)) b.unit='m';
+    }
+  }
+  return d;
+}
 
 /* =====================================================================
    ROUTER + RENDER
    ===================================================================== */
-const R={view:'styles', styleId:null, tab:'bom', q:'', fSeason:'', fStatus:''};
+const R={view:'styles', styleId:null, tab:'bom', bomView:'cons', q:'', fSeason:'', fStatus:''};
 
 function renderApp(){
   document.querySelectorAll('nav .nbtn[data-nav]').forEach(b=>
@@ -525,7 +567,7 @@ function htmlStyles(){
       <div class="row">
         <span class="chip">${esc(s.season)}</span>
         <span class="chip status" style="background:${statusColor(s.status)}">${s.status.toUpperCase()}</span>
-        <span class="cost">${money(styleCost(s))}</span>
+        <span class="cost" title="gross fabric consumption / garment">${fabricGross(s).toFixed(2)} m</span>
       </div>
       <div class="row">${s.colorways.map(c=>`<span class="dot" title="${esc(c.name)}" style="background:${c.hex}"></span>`).join('')}
         <span style="margin-left:auto; font-size:10.5px; color:var(--mut)">${s.markers.length?`⚏ ${s.markers.length} marker${s.markers.length>1?'s':''}`:''}</span></div>
@@ -537,8 +579,7 @@ function htmlStyles(){
 function htmlStyleDetail(){
   const s=styleById(R.styleId);
   if(!s){R.view='styles'; return htmlStyles();}
-  const fabricM=s.bom.filter(b=>{const m=matById(b.matId);return m&&m.type==='fabric';})
-                    .reduce((a,b)=>a+b.qty*(1+(b.waste||0)/100),0);
+  const fabricM=fabricGross(s);
   return `<div class="crumb"><button class="back" data-nav="styles">← Styles</button>
      <span class="chip status" style="background:${statusColor(s.status)}">${s.status.toUpperCase()}</span>
      <span style="flex:1"></span>
@@ -551,6 +592,10 @@ function htmlStyleDetail(){
       <div class="f"><label>Category</label><select data-sf="category">${CATS.map(([v,n])=>`<option value="${v}"${s.category===v?' selected':''}>${n}</option>`).join('')}</select></div>
       <div class="f"><label>Season</label><select data-sf="season">${P.seasons.map(x=>`<option${s.season===x?' selected':''}>${esc(x)}</option>`).join('')}</select></div>
       <div class="f"><label>Status</label><select data-sf="status">${STATUS.map(([x])=>`<option${s.status===x?' selected':''}>${x}</option>`).join('')}</select></div>
+      <div class="f"><label>Customer</label><input data-sf="customer" value="${esc(s.customer||'')}" placeholder="e.g. Athleta"></div>
+      <div class="f"><label>Size range &amp; ratio</label><input data-sf="sizeRange" value="${esc(s.sizeRange||'')}" placeholder="e.g. 32A–42D or S,M,L,XL"></div>
+      <div class="f"><label>Total order qty</label><input data-sf="orderQty" value="${esc(s.orderQty||'')}" placeholder="e.g. 134,400 (annual)"></div>
+      <div class="f"><label>Team / owners</label><input data-sf="team" value="${esc(s.team||'')}" placeholder="dev merch · consumption · pattern · gmt tech"></div>
       <div class="f"><label>Colorways</label><div class="cwrow">
         ${s.colorways.map((c,i)=>`<span class="cw"><span class="dot" style="background:${c.hex}"></span>${esc(c.name)}<button class="x" data-del-cw="${i}">✕</button></span>`).join('')}
         <select data-add-cw style="background:var(--panel2); border:1px solid var(--edge); border-radius:7px; color:var(--mut); padding:3px 6px; font-size:11px">
@@ -560,9 +605,8 @@ function htmlStyleDetail(){
       <div class="f wide"><label>Description</label><textarea data-sf="desc">${esc(s.desc)}</textarea></div>
     </div>
     <div class="side">
-      <div class="kv"><span>Materials cost</span><b class="acc" id="kCost">${money(styleCost(s))}</b></div>
-      <div class="kv"><span>BOM lines</span><b>${s.bom.length}</b></div>
-      <div class="kv"><span>Fabric in BOM</span><b id="kFab">${fabricM.toFixed(2)} m</b></div>
+      <div class="kv"><span>Fabric gross / gmt</span><b class="acc" id="kFab">${fabricM.toFixed(3)} m</b></div>
+      <div class="kv"><span>BOM lines</span><b id="kLines">${s.bom.length}</b></div>
       <div class="kv"><span>Measurements</span><b>${s.pom.length} POM</b></div>
       <div class="kv"><span>Markers linked</span><b>${s.markers.length}</b></div>
       <div class="kv"><span>Best utilization</span><b>${s.markers.length? Math.max(...s.markers.map(k=>k.util)).toFixed(1)+'%':'—'}</b></div>
@@ -576,25 +620,68 @@ function htmlStyleDetail(){
   ${R.tab==='bom'? htmlBOM(s) : R.tab==='pom'? htmlPOM(s) : htmlCAD(s)}`;
 }
 
+/* BOM lines grouped into the standardized sheet's sections, with two views:
+   consumption (position · article · spec · size split · cut dir · net/waste/gross)
+   and the per-colorway colour matrix (colour name · colour ref · supplier ref). */
+function bomBySection(s){
+  const out=[];
+  for (const [ty] of MAT_TYPES){
+    const rows=[];
+    s.bom.forEach((b,i)=>{const m=matById(b.matId); if((m?m.type:'')===ty) rows.push([b,i]);});
+    out.push([ty,rows]);
+  }
+  return out;
+}
 function htmlBOM(s){
-  return `<table class="t"><tr><th style="width:17%">Placement</th><th style="width:24%">Material</th><th>Detail</th>
-    <th style="width:80px">Qty</th><th style="width:46px">Unit</th><th style="width:76px">Waste %</th>
-    <th class="num" style="width:80px">@ Price</th><th class="num" style="width:86px">Line cost</th><th style="width:34px"></th></tr>
-  ${s.bom.map((b,i)=>{const m=matById(b.matId);
-    return `<tr>
-      <td><input data-bom="${i}:placement" value="${esc(b.placement)}"></td>
-      <td><select data-bom="${i}:matId">${P.materials.map(x=>`<option value="${x.id}"${b.matId===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></td>
-      <td style="color:var(--mut); font-size:11.5px">${m?esc(m.sub||'')+(m.color?' · '+esc(m.color):''):'<span style="color:var(--bad)">missing material</span>'}</td>
-      <td><input type="number" step="0.01" min="0" data-bom="${i}:qty" value="${b.qty}"></td>
-      <td style="color:var(--mut)">${b.unit}</td>
-      <td><input type="number" step="1" min="0" max="60" data-bom="${i}:waste" value="${b.waste||0}"></td>
-      <td class="num" data-price="${i}">${m?money(m.price):'—'}</td>
-      <td class="num" data-lc="${i}"><b>${money(lineCost(b))}</b></td>
-      <td><button class="xd" data-del-bom="${i}">✕</button></td></tr>`;}).join('')}
-  <tr class="tot"><td colspan="7">Total materials cost / garment</td><td class="num" id="bomTotal">${money(styleCost(s))}</td><td></td></tr>
-  </table>
-  <div class="bar" style="margin-top:12px"><button class="btn mini" data-act="addBom">+ Add line</button>
-  <span class="note">Line cost = qty × (1 + waste) × price. Prices come from the Materials library; fabric consumption can be set from a nested marker on the CAD tab.</span></div>`;
+  const colView=R.bomView==='col';
+  const secs=bomBySection(s);
+  const head= colView
+    ? `<tr><th style="width:15%">Position</th><th style="width:17%">Material</th>
+        ${s.colorways.map(c=>`<th colspan="3" style="border-left:1px solid var(--edge)"><span class="dot" style="background:${c.hex}; display:inline-block; vertical-align:-2px; margin-right:5px"></span>${esc(c.name)}</th>`).join('')}<th></th></tr>
+       <tr><th></th><th></th>${s.colorways.map(()=>`<th style="border-left:1px solid var(--edge)">Colour name</th><th>Colour ref #</th><th>Supplier ref #</th>`).join('')}<th></th></tr>`
+    : `<tr><th style="width:13%">Position</th><th style="width:15%">Material</th><th style="width:9%">Article №</th>
+        <th style="width:10%">Spec / width</th><th style="width:10%">Size split</th><th style="width:11%">Cut dir</th>
+        <th style="width:64px">Net</th><th style="width:56px">Waste %</th><th class="num" style="width:64px">Gross</th>
+        <th style="width:56px">UOM</th><th>Remarks</th><th style="width:30px"></th></tr>`;
+  const rows=secs.map(([ty,list])=>{
+    const band=`<tr><td colspan="${colView? 3+3*s.colorways.length : 12}" style="background:var(--panel2); font-weight:700; font-size:10.5px; letter-spacing:.09em; color:var(--acc); padding:6px 9px">${SECTION_OF[ty].toUpperCase()}
+      <button class="btn mini" data-add-line="${ty}" style="margin-left:10px; padding:1px 8px">+ line</button></td></tr>`;
+    return band+list.map(([b,i])=>{
+      const m=matById(b.matId);
+      if(colView){
+        return `<tr><td style="color:var(--mut)">${esc(b.placement)||'—'}</td>
+          <td>${m?esc(m.name):'<span style="color:var(--bad)">missing</span>'}</td>
+          ${s.colorways.map((c,ci)=>{const v=(b.col||{})[ci]||{};
+            return `<td style="border-left:1px solid var(--edge)"><input data-bomc="${i}:${ci}:n" value="${esc(v.n||'')}" placeholder="colour"></td>
+              <td><input data-bomc="${i}:${ci}:r" value="${esc(v.r||'')}" placeholder="ref #"></td>
+              <td><input data-bomc="${i}:${ci}:s" value="${esc(v.s||'')}" placeholder="supplier ref"></td>`;}).join('')}
+          <td></td></tr>`;
+      }
+      return `<tr>
+        <td><input data-bom="${i}:placement" value="${esc(b.placement)}" placeholder="position"></td>
+        <td><select data-bom="${i}:matId">${P.materials.filter(x=>x.type===ty||x.id===b.matId).map(x=>`<option value="${x.id}"${b.matId===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></td>
+        <td style="color:var(--mut); font-size:11.5px" title="${m?esc(m.composition||''):''}">${m?esc(m.article||'—'):'—'}</td>
+        <td><input data-bom="${i}:spec" value="${esc(b.spec||'')}" placeholder="${m&&m.width?m.width+' cm':'e.g. 12 mm'}"></td>
+        <td><input data-bom="${i}:sizeSplit" value="${esc(b.sizeSplit||'')}" placeholder="All"></td>
+        <td><select data-bom="${i}:cutDir">${CUT_DIRS.map(([v,n])=>`<option value="${v}"${(b.cutDir||'')===v?' selected':''}>${n}</option>`).join('')}</select></td>
+        <td><input type="number" step="0.001" min="0" data-bom="${i}:qty" value="${b.qty}"></td>
+        <td><input type="number" step="1" min="0" max="60" data-bom="${i}:waste" value="${b.waste||0}"></td>
+        <td class="num" data-gc="${i}"><b>${lineGross(b).toFixed(3)}</b></td>
+        <td><select data-bom="${i}:unit">${UOMS.map(u=>`<option${b.unit===u?' selected':''}>${u}</option>`).join('')}</select></td>
+        <td><input data-bom="${i}:remarks" value="${esc(b.remarks||'')}" placeholder=""></td>
+        <td><button class="xd" data-del-bom="${i}">✕</button></td></tr>`;
+    }).join('');
+  }).join('');
+  const tot= colView? '' : `<tr class="tot"><td colspan="8">Gross fabric consumption / garment</td>
+    <td class="num" id="bomFabTotal">${fabricGross(s).toFixed(3)}</td><td style="color:var(--mut)">m</td><td colspan="2"></td></tr>`;
+  return `<div class="bar" style="margin-bottom:10px">
+    <button class="btn mini${colView?'':' primary'}" data-bomview="cons">Consumption</button>
+    <button class="btn mini${colView?' primary':''}" data-bomview="col">Colour matrix</button>
+    ${colView&&!s.colorways.length?'<span class="note">Add colorways in the header to fill the colour matrix.</span>':''}
+  </div>
+  <table class="t">${head}${rows}${tot}</table>
+  <div class="bar" style="margin-top:12px">
+  <span class="note">Gross = net × (1 + waste%) — waste defaults to ${WASTE_DEFAULT}% like the standardized sheet. Pricing and costing live in the costing tool, not here. Fabric net consumption can be set from a nested marker on the CAD tab.</span></div>`;
 }
 
 function htmlPOM(s){
@@ -640,23 +727,25 @@ function htmlCAD(s){
 
 /* ---------- materials ---------- */
 function htmlMaterials(){
-  return `<h2 class="pg">Materials</h2><div class="sub">${P.materials.length} materials — prices feed every BOM live.</div>
+  return `<h2 class="pg">Materials</h2><div class="sub">${P.materials.length} materials — the raw-material library behind every BOM. Prices live in the costing tool, not here.</div>
   <div class="bar"><button class="btn primary" data-act="addMat">+ New material</button></div>
-  <table class="t"><tr><th style="width:16%">Name</th><th style="width:17%">Detail</th><th style="width:110px">Type</th>
-    <th style="width:12%">Colour</th><th style="width:80px">Width cm</th><th style="width:90px">Price/unit</th>
-    <th style="width:14%">Supplier</th><th class="num">Used by</th><th style="width:34px"></th></tr>
+  <table class="t"><tr><th style="width:13%">Name</th><th style="width:11%">Detail</th><th style="width:110px">Type</th>
+    <th style="width:11%">Article №</th><th style="width:15%">Composition</th>
+    <th style="width:9%">Colour</th><th style="width:70px">Width cm</th>
+    <th style="width:13%">Supplier</th><th class="num">Used by</th><th style="width:34px"></th></tr>
   ${P.materials.map(m=>`<tr>
     <td><input data-mat="${m.id}:name" value="${esc(m.name)}"></td>
     <td><input data-mat="${m.id}:sub" value="${esc(m.sub||'')}"></td>
     <td><select data-mat="${m.id}:type">${MAT_TYPES.map(([v,n])=>`<option value="${v}"${m.type===v?' selected':''}>${n}</option>`).join('')}</select></td>
+    <td><input data-mat="${m.id}:article" value="${esc(m.article||'')}" placeholder="supplier article"></td>
+    <td><input data-mat="${m.id}:composition" value="${esc(m.composition||'')}" placeholder="e.g. 92% PA 8% EA"></td>
     <td><input data-mat="${m.id}:color" value="${esc(m.color||'')}"></td>
     <td><input type="number" step="1" min="0" data-mat="${m.id}:width" value="${m.width||0}"></td>
-    <td><input type="number" step="0.01" min="0" data-mat="${m.id}:price" value="${m.price}"></td>
     <td><input data-mat="${m.id}:supplier" value="${esc(m.supplier||'')}"></td>
     <td class="num">${usedBy(m.id)||'—'}</td>
     <td><button class="xd" data-del-mat="${m.id}">✕</button></td></tr>`).join('')}
   </table>
-  <div class="note">Price is per metre for fabrics/elastics/thread and per piece for trims. Deleting is blocked while a material is used in any BOM.</div>`;
+  <div class="note">Article № is the supplier's reference as written on the standardized BOM sheets. Deleting is blocked while a material is used in any BOM.</div>`;
 }
 
 /* ---------- palettes & seasons ---------- */
@@ -698,20 +787,18 @@ $('main').addEventListener('click',e=>{
     switch(act.dataset.act){
       case 'newStyle':{
         const st={id:uid(),code:'SL-NEW-'+String(P.styles.length+1).padStart(3,'0'),name:'New style',category:'tshirt',
-          season:P.seasons[0]||'SS26',status:'Concept',desc:'',colorways:[],bom:[],pom:[],markers:[]};
+          season:P.seasons[0]||'SS26',status:'Concept',desc:'',customer:'',sizeRange:'',orderQty:'',team:'',
+          colorways:[],bom:[],pom:[],markers:[]};
         P.styles.unshift(st); persist(); R.view='style'; R.styleId=st.id; R.tab='bom'; renderApp();
         toast('Style created'); return;}
       case 'delStyle':
         if(!confirm(`Delete style ${s.code} — ${s.name}?`)) return;
         P.styles=P.styles.filter(x=>x.id!==s.id); persist(); R.view='styles'; renderApp(); toast('Style deleted'); return;
-      case 'addBom':
-        s.bom.push({matId:P.materials[0].id,placement:'',qty:1,unit:UNIT_OF[P.materials[0].type],waste:0});
-        persist(); renderApp(); return;
       case 'addPom':
         s.pom.push({code:'',name:'',base:0,step:0,tol:0.5}); persist(); renderApp(); return;
       case 'pickMk': $('fileMk').click(); return;
       case 'addMat':
-        P.materials.unshift({id:uid(),name:'New material',sub:'',type:'fabric',color:'',width:150,price:0,supplier:''});
+        P.materials.unshift({id:uid(),name:'New material',sub:'',type:'fabric',article:'',composition:'',color:'',width:150,supplier:''});
         persist(); renderApp(); return;
       case 'addPal':{
         const nm=$('newPal').value.trim(); if(!nm) return toast('Name the palette first','warn');
@@ -721,6 +808,13 @@ $('main').addEventListener('click',e=>{
         if(!P.seasons.includes(nm)) P.seasons.push(nm); persist(); renderApp(); return;}
     }
   }
+  const bv=t.closest('[data-bomview]'); if(bv){R.bomView=bv.dataset.bomview; renderApp(); return;}
+  const al=t.closest('[data-add-line]');
+  if(al&&s){const ty=al.dataset.addLine;
+    const mat=P.materials.find(m=>m.type===ty)||P.materials[0];
+    s.bom.push({matId:mat.id,placement:'',spec:'',sizeSplit:'All',cutDir:'',qty:0,unit:UNIT_OF[ty]||'pc',
+                waste:WASTE_DEFAULT,col:{},remarks:''});
+    persist(); renderApp(); return;}
   const db=t.closest('[data-del-bom]'); if(db){s.bom.splice(+db.dataset.delBom,1); persist(); renderApp(); return;}
   const dp=t.closest('[data-del-pom]'); if(dp){s.pom.splice(+dp.dataset.delPom,1); persist(); renderApp(); return;}
   const dc=t.closest('[data-del-cw]');  if(dc){s.colorways.splice(+dc.dataset.delCw,1); persist(); renderApp(); return;}
@@ -754,12 +848,19 @@ $('main').addEventListener('input',e=>{
   if(t.dataset.bom && s){
     const [i,f]=t.dataset.bom.split(':'); const b=s.bom[+i];
     if(f==='qty'||f==='waste') b[f]=+t.value||0;
-    else if(f==='matId'){ b.matId=t.value; const m=matById(t.value); b.unit=UNIT_OF[m.type]; persist(); renderApp(); return; }
+    else if(f==='matId'){ b.matId=t.value; const m=matById(t.value); b.unit=UNIT_OF[m.type]||b.unit; persist(); renderApp(); return; }
     else b[f]=t.value;
     persist();
-    const lc=document.querySelector(`[data-lc="${i}"]`); if(lc) lc.innerHTML='<b>'+money(lineCost(b))+'</b>';
-    const bt=$('bomTotal'); if(bt) bt.textContent=money(styleCost(s));
-    const kc=$('kCost'); if(kc) kc.textContent=money(styleCost(s));
+    const gc=document.querySelector(`[data-gc="${i}"]`); if(gc) gc.innerHTML='<b>'+lineGross(b).toFixed(3)+'</b>';
+    const ft=$('bomFabTotal'); if(ft) ft.textContent=fabricGross(s).toFixed(3);
+    const kf=$('kFab'); if(kf) kf.textContent=fabricGross(s).toFixed(3)+' m';
+    return;
+  }
+  if(t.dataset.bomc && s){
+    const [i,ci,f]=t.dataset.bomc.split(':'); const b=s.bom[+i];
+    b.col=b.col||{}; b.col[ci]=b.col[ci]||{};
+    b.col[ci][f]=t.value;
+    persist();
     return;
   }
   if(t.dataset.pom && s){
@@ -772,7 +873,7 @@ $('main').addEventListener('input',e=>{
   }
   if(t.dataset.mat){
     const [id,f]=t.dataset.mat.split(':'); const m=matById(id);
-    m[f]=(f==='price'||f==='width')?(+t.value||0):t.value;
+    m[f]=(f==='width')?(+t.value||0):t.value;
     persist();
     if(t.tagName==='SELECT') renderApp();
     return;
@@ -823,7 +924,7 @@ $('fileLib').addEventListener('change',e=>{
   rd.onload=()=>{ try{
       const doc=JSON.parse(rd.result);
       if(doc.app!=='seamline-plm'||!doc.data) throw 0;
-      P=doc.data; seq=doc.seq||1000; persist();
+      P=migratePLM(doc.data); seq=doc.seq||1000; persist();
       R.view='styles'; R.styleId=null; renderApp(); toast('Library loaded');
     }catch{ toast('Not a Seamline PLM library file','bad'); } };
   rd.readAsText(f); e.target.value='';
@@ -834,9 +935,9 @@ $('fileLib').addEventListener('change',e=>{
   try{
     const raw=localStorage.getItem('seamline-plm-autosave');
     if(raw){ const doc=JSON.parse(raw);
-      if(doc.data&&doc.data.styles){ P=doc.data; seq=doc.seq||1000; } }
+      if(doc.data&&doc.data.styles){ P=migratePLM(doc.data); seq=doc.seq||1000; } }
   }catch{}
-  if(!P){ P=seed(); seq=1000; persist(); }
+  if(!P){ P=migratePLM(seed()); seq=1000; persist(); }
   renderApp();
 })();
 </script>

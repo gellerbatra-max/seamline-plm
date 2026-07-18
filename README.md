@@ -6,10 +6,10 @@ One self-contained file — **double-click `SeamlinePLM.html`** to run it in any
 ## What it manages
 
 1. **Styles** — the heart of the library. Cards with front-view sketches, season, category and a colored status workflow (Concept → Development → Sampling → Approved → Production / Dropped). Each style opens into a full detail page with editable header, colorways picked from your palettes, and three tabs:
-   - **Bill of Materials** — three-part BOM lines (placement · material · qty · waste %), priced live from the Materials library with per-line and per-garment cost rollup.
+   - **Bill of Materials** — modeled on the factory's standardized BOM sheet: lines grouped into the real sections (Fabrics · Lace/Embroidery · Strip Cuts · Elastic/Tape · Trims/Components · Label/Transfers · Thread · Packaging), each with position, material (article № + composition from the library), spec/width, size split, cutting direction (1–4 legend), net consumption, wastage % (3% default) and auto gross, UOM and remarks — plus a per-colorway **colour matrix** view (colour name · colour ref № · supplier ref №). No pricing: costs are calculated in the separate costing tool by design.
    - **Measurements** — points-of-measure table with base size, linear grade and tolerance; the full graded size run is computed per category (alpha sizes for garments, band sizes for bras).
-   - **CAD · Markers** — drop a `.seamline.json` file saved from **Seamline Marker** and PLM measures it independently: marker length, utilization %, garments, ratio, and **fabric consumption per garment**, plus a to-scale mini-marker thumbnail. One click applies the consumption to the BOM's fabric line — nested reality feeds the cost sheet.
-2. **Materials** — fabrics, elastics, trims, threads, accessories with detail, color, width, unit price and supplier. Inline editing; every price change re-costs all BOMs. Deletion is blocked while a material is used.
+   - **CAD · Markers** — drop a `.seamline.json` file saved from **Seamline Marker** and PLM measures it independently: marker length, utilization %, garments, ratio, and **fabric consumption per garment**, plus a to-scale mini-marker thumbnail. One click applies the consumption to the BOM's fabric line — nested reality feeds the BOM's net consumption.
+2. **Materials** — fabrics, laces, strip cuts, elastics, trims, labels, threads and packaging with detail, supplier article №, composition, color, width and supplier. Inline editing; deletion is blocked while a material is used.
 3. **Palettes & Seasons** — named color palettes (feed style colorways) and the season list.
 
 **Save / Open** exports and reloads the whole library as JSON.
