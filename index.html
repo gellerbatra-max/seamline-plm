@@ -175,6 +175,10 @@
   .mkcard .stats b{color:var(--ink)}
   .mkcard .stats b.acc{color:var(--acc)}
   .mkcard h4{font-size:12.5px}
+  .mkfabs{margin-top:10px; display:flex; flex-direction:column; gap:6px}
+  .mkfab{display:flex; gap:8px; align-items:center; justify-content:space-between}
+  .mkfab .mkfabc{font-size:11.5px; color:var(--mut); white-space:nowrap}
+  .mkfab select{flex:1; min-width:0; max-width:60%; background:var(--panel2); border:1px solid var(--edge); border-radius:6px; color:var(--ink); padding:3px 6px; font-size:11px}
   .mkrow{display:flex; gap:8px; margin-top:10px; align-items:center}
 
   /* palettes */
@@ -368,6 +372,7 @@ function mkShape(defKey,sizeIdx,rot,fx,fy){
 /* measure an imported marker document → stats + svg thumb */
 function analyzeMarker(m){
   let len=0, area=0, placed=0, skipped=0, polys=[];
+  const byFab={};                                   // fabric code → summed piece area
   for(const p of (m.pieces||[])){
     if(!p.placed) continue;
     const sh=mkShape(p.defKey,p.sizeIdx,p.rot||0,p.fx,p.fy);
@@ -375,6 +380,7 @@ function analyzeMarker(m){
     placed++;
     len=Math.max(len,p.x+sh.bb.w);
     area+=sh.area;
+    const f=p.fab||'A'; byFab[f]=(byFab[f]||0)+sh.area;
     const scale=SCALES[mkDefs[p.defKey].scaleId];
     polys.push({d:'M'+sh.pts.map(q=>((q[0]+p.x).toFixed(1))+','+((q[1]+p.y).toFixed(1))).join('L')+'Z',
                 c:scale.colors[p.sizeIdx]||'#999'});
@@ -383,6 +389,14 @@ function analyzeMarker(m){
   const garments=(m.lines||[]).reduce((a,L)=>a+Object.values(L.sizesQty||{}).reduce((x,v)=>x+(v|0),0),0);
   const ratio=(m.lines||[]).map(L=>Object.entries(L.sizesQty||{}).filter(([,v])=>v>0).map(([s,v])=>s+v).join('/')).join(' + ');
   const util=len>0?area/(len*width):0;
+  // Per-fabric consumption: each fabric gets a share of the marker length in
+  // proportion to its piece area, so the shares sum to the total length. This
+  // is the NET laid length per garment for that fabric (BOM waste% adds the
+  // cutting allowance on top → gross), matching the standardized BOM sheet.
+  const fabrics=Object.entries(byFab).map(([code,a])=>({
+    code, share:+(area>0?a/area*100:0).toFixed(0),
+    consumption:(garments>0&&area>0)?+((len*a/area)/100/garments).toFixed(3):0
+  })).sort((x,y)=>y.consumption-x.consumption);
   const thumb=`<svg viewBox="-2 -2 ${(len+16).toFixed(0)} ${(width+4).toFixed(0)}" preserveAspectRatio="xMidYMid meet">`+
     `<rect x="0" y="0" width="${(len+12).toFixed(0)}" height="${width}" fill="#ece7db" stroke="#c9c2b2"/>`+
     polys.map(p=>`<path d="${p.d}" fill="${p.c}" fill-opacity=".82" stroke="#232838" stroke-width="0.6"/>`).join('')+
@@ -390,7 +404,20 @@ function analyzeMarker(m){
   return { name:m.name||'marker', width, buffer:m.buffer||0, placed, total:(m.pieces||[]).length, skipped,
     len:+len.toFixed(1), util:+(util*100).toFixed(1), garments, ratio,
     consumption: garments>0 ? +(len/100/garments).toFixed(3) : 0,
+    fabrics, fabmap:{},
     thumb, importedISO:new Date().toISOString().slice(0,10) };
+}
+// resolve a marker's fabric→BOM-line mapping, filling order-based defaults for
+// any fabric the user hasn't explicitly mapped
+function resolveFabMap(s,k){
+  const fabs = (k.fabrics&&k.fabrics.length) ? k.fabrics : [{code:'—',consumption:k.consumption||0,share:100}];
+  const fabLines = s.bom.map((b,bi)=>({b,bi})).filter(x=>{const m=matById(x.b.matId);return m&&FABRIC_TYPES.includes(m.type);});
+  const map={};
+  fabs.forEach((f,j)=>{
+    const explicit = k.fabmap && k.fabmap[f.code]!==undefined;
+    map[f.code] = explicit ? k.fabmap[f.code] : (fabLines[j] ? String(fabLines[j].bi) : '');
+  });
+  return {fabs, fabLines, map};
 }
 
 /* =====================================================================
@@ -525,6 +552,11 @@ function migratePLM(d){
       if(b.remarks==null) b.remarks='';
       if(b.waste==null) b.waste=WASTE_DEFAULT;
       if(!UOMS.includes(b.unit)) b.unit='m';
+    }
+    // markers linked before the per-fabric consumption breakdown
+    for(const k of (s.markers||[])){
+      if(!k.fabrics) k.fabrics=[{code:'—', consumption:k.consumption||0, share:100}];
+      if(!k.fabmap)  k.fabmap={};
     }
   }
   return d;
@@ -714,10 +746,20 @@ function htmlCAD(s){
         <span>width <b>${k.width} cm</b></span><span>garments <b>${k.garments}</b></span>
         <span>ratio <b>${esc(k.ratio||'—')}</b></span>
       </div>
+      ${(()=>{ const {fabs,fabLines,map}=resolveFabMap(s,k);
+        if(!fabLines.length) return `<div class="note" style="color:var(--warn)">No fabric line in this BOM yet — add one to apply the marker's consumption.</div>`;
+        return `<div class="mkfabs">`+fabs.map(f=>`
+          <div class="mkfab">
+            <span class="mkfabc">fabric <b>${esc(f.code)}</b> · <b style="color:var(--acc)">${f.consumption} m</b>/gar <span style="color:var(--mut)">(${f.share}%)</span></span>
+            <select data-mk-map="${i}:${esc(f.code)}">
+              <option value=""${map[f.code]===''?' selected':''}>— don't apply —</option>
+              ${fabLines.map(x=>`<option value="${x.bi}"${String(map[f.code])===String(x.bi)?' selected':''}>${esc(matById(x.b.matId).name)}${x.b.placement?' · '+esc(x.b.placement):''}</option>`).join('')}
+            </select>
+          </div>`).join('')+`</div>`; })()}
       <div class="mkrow">
-        <span style="font-size:12px">fabric <b style="color:var(--acc)">${k.consumption} m</b> / garment</span>
+        <span style="font-size:11px; color:var(--mut)">sets each line's <b>net</b> consumption — gross adds its waste %</span>
         <span style="flex:1"></span>
-        <button class="btn mini" data-mk-apply="${i}" title="Set the first fabric BOM line's qty to this consumption">Apply to BOM</button>
+        <button class="btn mini" data-mk-apply="${i}" title="Write the mapped per-fabric consumption into the BOM as net consumption">Apply to BOM</button>
         <button class="btn mini danger" data-mk-del="${i}">Remove</button>
       </div>
       ${k.skipped?`<div class="note" style="color:var(--warn)">⚠ ${k.skipped} piece(s) had unknown geometry and were skipped.</div>`:''}
@@ -824,10 +866,15 @@ $('main').addEventListener('click',e=>{
     P.materials=P.materials.filter(m=>m.id!==id); persist(); renderApp(); return;}
   const ma=t.closest('[data-mk-apply]');
   if(ma){const k=s.markers[+ma.dataset.mkApply];
-    let line=s.bom.find(b=>{const m=matById(b.matId);return m&&m.type==='fabric';});
-    if(!line) return toast('No fabric line in the BOM to apply to','warn');
-    line.qty=k.consumption; persist(); R.tab='bom'; renderApp();
-    toast(`BOM fabric qty set to ${k.consumption} m/garment from ${k.name}`); return;}
+    const {fabs,map}=resolveFabMap(s,k);
+    let applied=0;
+    for(const f of fabs){ const bi=map[f.code];
+      if(bi===''||bi==null) continue;
+      const b=s.bom[+bi]; if(!b) continue;
+      b.qty=f.consumption; applied++; }
+    if(!applied) return toast('Map at least one fabric to a BOM line first','warn');
+    persist(); R.tab='bom'; renderApp();
+    toast(`Applied ${applied} fabric consumption${applied>1?'s':''} from ${k.name} — set as net, gross adds each line's waste %`); return;}
   const md=t.closest('[data-mk-del]'); if(md){s.markers.splice(+md.dataset.mkDel,1); persist(); renderApp(); return;}
   const delc=t.closest('[data-del-col]');
   if(delc){const [pid,ci]=delc.dataset.delCol.split(':'); const pal=P.palettes.find(p=>p.id===pid);
@@ -884,6 +931,9 @@ $('main').addEventListener('change',e=>{
   if(t.dataset.flt!==undefined){ if(t.dataset.flt==='season')R.fSeason=t.value; else R.fStatus=t.value; renderApp(); return; }
   if(t.dataset.addCw!==undefined && s && t.value){
     const [name,hex]=t.value.split('|'); s.colorways.push({name,hex}); persist(); renderApp(); return; }
+  if(t.dataset.mkMap!==undefined && s){                       // marker fabric → BOM line mapping
+    const [mi,code]=t.dataset.mkMap.split(':'); const k=s.markers[+mi];
+    if(k){ k.fabmap=k.fabmap||{}; k.fabmap[code]=t.value; persist(); } return; }
 });
 
 /* ---------- marker import ---------- */
